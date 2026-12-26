@@ -77,6 +77,14 @@ function answer(d: Data, text: string, mode: string, signal?: AbortSignal) {
   }), { headers: { 'Content-Type': 'text/event-stream' } })
 }
 
+/** What the server counts, for a fixed set of memories nobody has talked about yet. */
+function glow(a: Atlas) {
+  const most = Math.max(1, ...a.clusters.map(c => c.count)), ends = a.clusters.map((_, k) => a.points.filter(p => p[5] === k && p[6] !== null).sort((x, y) => y[6]! - x[6]!)[0])
+  const topics = a.clusters.map((c, k) => ({ count: c.count, last: ends[k] ? { id: ends[k][0], ts: ends[k][6] } : null, recalls: 0, most: null, bonds: 0, bond: null, insights: [], lit: 0, light: 0.3 * Math.sqrt(c.count / most),
+    why: `这里有 ${c.count} 段记忆${ends[k] ? `，最近一段在 ${new Date(ends[k][6]! * 1000).toLocaleDateString('sv')}` : ''}。记忆越多，这里越亮。` }))
+  return { base: a.base ?? null, total: a.total, shown: a.points.length, topics, recalled: {}, lit: [], bonds: [] }
+}
+
 export async function handle(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const d = await load(), u = new URL(path, 'http://demo'), q = u.searchParams, at = u.pathname.replace(/^\/p\/[^/]+/, '')
   const mode = q.get('mode') === 'twin' ? 'twin' : 'jarvis'
@@ -85,6 +93,7 @@ export async function handle(method: string, path: string, body?: unknown, signa
     if (at === '/stats') return json(d.stats)
     if (at === '/people') return json(d.people)
     if (at === '/atlas') return json(d.atlas)
+    if (at === '/glow') return json(glow(d.atlas))
     if (at === '/interview') return json(d.interview)
     if (at === '/portrait') return json({ portrait: null, status: null })
     if (at === '/dialog') return json(dialogs[mode])

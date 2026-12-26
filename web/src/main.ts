@@ -23,6 +23,7 @@ import { audio, awake, listening, record, Speaker } from './voice'
 import type { Recording } from './voice'
 import { Call } from './call'
 import { roots, Sprouts } from './grown'
+import { Topics } from './topics'
 import { Future } from './future'
 
 const app = document.getElementById('app')!
@@ -182,19 +183,20 @@ const placeName = h('h1', {}, NAME), placeText = h('p', { role: 'status' }), onB
 const voyage = h('section', { class: 'voyage', 'aria-label': '前往记忆树' }, placeName, placeText,
   h('div', { class: 'row' }, onBtn, skipBtn))
 let stop: 0 | 1 | 2 | null = null
-sky.onway = s => { stop = s; guide() }
+sky.onway = s => { stop = s; guide(); if (s === 0 && ctx.pid) void topics.load(ctx.persona.hue).catch(() => {}) }
 function guide() {
   voyage.classList.toggle('still', stop === 0 || stop === 1); voyage.classList.toggle('shore', stop === 1)
   if (stop !== 0 && stop !== 1) return
   const how = hands.on ? '双手捏住，慢慢拉开' : matchMedia('(pointer: coarse)').matches ? '双指慢慢张开' : '向上滚动滚轮'
-  placeText.textContent = stop ? worn === 'suit' ? `守汐悬在岸边。${how}，走到它面前。` : `种子醒着。${how}，让它长成树。` : `你的记忆长在这颗星球上。${how}，降落到水边。`
+  placeText.textContent = stop ? worn === 'suit' ? `守汐悬在岸边。${how}，走到它面前。` : `种子醒着。${how}，让它长成树。` : sky.tree.data.points.length ? `每一点灯都是你的一段记忆，点开看它为什么亮。${how}，降落到水边。` : `有了三段记忆，这里会亮起第一批灯。${how}，降落到水边。`
   onBtn.textContent = stop ? worn === 'suit' ? '走近它' : '让它生长' : '降落'; skipBtn.textContent = worn === 'suit' ? '直接到面前' : '直接到树下'
 }
 const future = new Future({ sky, log, pid: () => ctx.pid, open: id => void openMemory(id), ask: t => void ask(t), busy: () => !!answering,
   go: mist })
 function mist(id: number | null) { mode = 'future'; fold(false); if (machine.state.away) machine.send({ t: 'overview' }); void history(id).catch(oops) }
 document.getElementById('sky')!.after(future.veil.canvas)
-const shell = [future.lights.box, h('header', { class: 'top' }, h('div', {}, who, facts, llm), findBtn, forms, faceBtn, backBtn), nav, talk, talkTab, drawer, camBox, tip, dropHint, voyage]
+const topics = new Topics({ sky, pid: () => ctx.pid, open: id => void openMemory(id) })
+const shell = [topics.box, future.lights.box, h('header', { class: 'top' }, h('div', {}, who, facts, llm), findBtn, forms, faceBtn, backBtn), nav, talk, talkTab, drawer, camBox, tip, dropHint, voyage]
 sky.blocks = [tip, talk]
 if (DEMO) {                                        // speech needs the local backend
   callBtn.hidden = mic.hidden = voiceBtn.hidden = true
@@ -281,6 +283,8 @@ async function refresh() {
   const y = (t: number | null) => t ? new Date(t * 1000).getFullYear() : ''
   facts.textContent = st.chunks ? `${num(st.chunks)} 段记忆${st.first ? `，${y(st.first)} 至 ${y(st.last)}` : ''}` : '还没有记忆'
   sky.load(at, ctx.persona.hue, pid !== drawnPid); drawnPid = pid
+  guide()
+  void topics.load(ctx.persona.hue).catch(() => {})      // the tree does not wait for it
   sky.months(st.months); hud.set({ 记忆: `${num(st.chunks)} 段`, 人物: `${num(ctx.stats.people)} 位` })
 }
 
@@ -306,7 +310,7 @@ async function poll() {
 }
 
 function welcome() {
-  future.clear()
+  future.clear(); topics.clear()
   ctx.pid = drawnPid = ''; clearTimeout(pollTimer); sky.locked = true
   if (!machine.state.away) machine.send({ t: 'depart', by: 'ui' })
   sky.load({ total: 0, clusters: [], edges: [], points: [] }, 190); sky.setInset(0, 0, 0); hud.clear()

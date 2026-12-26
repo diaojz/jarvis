@@ -33,3 +33,6 @@ button.from:hover { background: rgb(255 214 165 / .22); }
 .ending .froms { margin-bottom: 10px; }
 .ending .warn:empty { display: none; }
 @keyframes surface { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } }
+.topics .topic span { font-size: 12px; margin-top: -4px; }
+.topics .topic.named span { opacity: .82; }
+.topics .topic:focus-visible { outline: 1px solid color-mix(in srgb, #fff 60%, transparent); }

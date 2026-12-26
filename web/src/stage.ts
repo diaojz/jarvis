@@ -33,6 +33,8 @@ export class Stage {
   /** Nobody lives here yet: the planet can be looked at, but there is nothing to land for. */
   locked = false
   readonly way = new Voyage()
+  /** Things that stand on the planet and follow the camera. */
+  readonly onframe: ((cam: THREE.PerspectiveCamera) => void)[] = []
   /** The picture makes a noise. */
   oncue: (k: Cue, tune?: Tune) => void = () => {}
   readonly tree = new Tree()
@@ -94,6 +96,7 @@ export class Stage {
     const load = (file: string, colour: boolean) => { const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}scene/${file}`, () => this.pace.poke()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t }
     this.tree.u.uBark.value = load('bark.webp', true); this.tree.u.uRelief.value = load('bark-relief.jpg', false); this.tree.u.uSoil.value = load('soil.webp', true); this.tree.u.uSoilN.value = load('soil-relief.jpg', false)
     this.scene.add(this.planet.group, this.tree.group)
+    this.scene.onBeforeRender = (_r, _s, cam) => { if (cam === this.cam) for (const f of this.onframe) f(this.cam) }
     this.ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: 0 }, uC: this.tree.u.uHue },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv*2.0-1.0; vec4 m=modelViewMatrix*vec4(0.0,0.0,0.0,1.0); m.xy+=position.xy*0.034*-m.z*0.62; gl_Position=projectionMatrix*m; }',
       fragmentShader: 'uniform float uA; uniform vec3 uC; varying vec2 vUv; void main(){ float d=length(vUv), w=fwidth(d); float r=smoothstep(w*1.6,0.0,abs(d-0.82)-w*0.5); gl_FragColor=vec4(mix(uC,vec3(1.0),0.5)*r*uA,1.0); }' }))

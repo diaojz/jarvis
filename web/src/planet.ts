@@ -81,10 +81,6 @@ vec3 hueOf(vec3 q){ float k=ns(q/640.0+2.0)+0.30*(ns(q/170.0)-0.5); return mix(v
 /** Forests that shine: where they stand, and their crowns as far as they can be told apart. */
 float woods(vec3 q, float foot){ float s=smoothstep(0.45,0.66,ns(q/330.0+11.0)*0.55+ns(q/88.0+5.0)*0.45); if(s<=0.0) return 0.0; float t=1.0, lam=52.0; vec3 p=q+(vec3(ns(q/11.0),ns(q/11.0+5.0),ns(q/11.0+9.0))-0.5)*9.0+(vec3(ns(q/2.3),ns(q/2.3+5.0),ns(q/2.3+9.0))-0.5)*2.2;
   for(int i=0;i<6;i++){ float seen=smoothstep(1.5,4.0,lam/foot); if(seen<=0.0) break; float n=ns(p/lam+float(i)*3.7); t*=mix(1.0,0.10+2.7*smoothstep(0.36,0.86,n),seen*0.85); lam*=0.36; p=TURN*p; } return s*min(t,5.0); }
-/** Small golden lights, the same as on the wood of the tree. */
-float lamps(vec3 q, float foot){ float where=smoothstep(0.50,0.66,ns(q/120.0+31.0)); if(where<=0.0) return 0.0; float s=0.0, e=log2(max(foot,0.02)*13.0), base=floor(e);
-  for(int i=0;i<2;i++){ float lam=exp2(base+float(i)), k=i==0?1.0-fract(e):fract(e); vec3 g=q/lam, c=floor(g), h=fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453);
-    float x=length(g-c-0.25-0.5*h)*lam/max(foot,min(lam*0.075,0.10)); s+=k*step(0.45,h.x)*(exp(-x*x*0.55)*1.6+0.10*exp(-x*0.9)); } return s*where; }
 /** The edge of the air, seen from outside: it carries the light of the forests around the planet. */
 vec3 brim(vec3 from, vec3 d, float far){ if(uAlt<TOP*0.7) return vec3(0.0); vec3 o=from-MID; float b=dot(o,d); if(b>0.0) return vec3(0.0); vec3 m=o-b*d; float low=length(m); vec3 e=m/low; float x=(low-R)/R; if(x<0.0&&-b<far*0.7) return vec3(0.0);
   float side=0.30+0.70*smoothstep(-0.7,0.9,dot(e,LUNA)), g=x>0.0?exp(-x*30.0)*0.56+exp(-x*8.0)*0.13:exp(x*17.0)*0.56+0.13*exp(x*5.0); return mix(vec3(0.05,0.30,1.0),vec3(0.36,0.16,1.0),smoothstep(0.2,-0.8,dot(e,LUNA)))*g*side*WILD*smoothstep(TOP*0.7,TOP*8.0,uAlt); }
@@ -339,7 +335,8 @@ void main(){
   vec3 lamp=vec3(0.0,0.35,0.0)-vW; float ld=length(lamp); float shine=uGlow*smoothstep(0.2,0.9,uGrow)*0.55+uRise*0.10*smoothstep(0.4,0.0,uGrow);
   float wet=smoothstep(foot*0.02+0.012,-foot*0.02-0.012,h); vec3 col=vec3(0.0);
   float lit=r<4.6&&uForm<0.5?moonlit(vW,0.07,0.02):1.0; vec3 moon=vec3(0.62,0.80,1.0)*0.85*smoothstep(0.3,1.0,uGrow)*smoothstep(400.0,60.0,r)*(1.0-0.5*uFocus);
-  float web=threads(vQ,foot,r), night=smoothstep(0.10,-0.16,mu), wild=WILD, far_=smoothstep(4.0,40.0,r), pull=exp(-r/420.0); vec3 own=hueOf(vQ), luna=PALE*0.62*wild*(1.0-0.75*cover)*mix(0.80,1.35,smoothstep(10.0,400.0,uAlt)); web=mix(web,min(web,0.60),wild);
+  float web=threads(vQ,foot,r), night=smoothstep(0.10,-0.16,mu), wild=WILD, far_=smoothstep(4.0,40.0,r), pull=exp(-r/420.0); float high=smoothstep(0.8,4.0,foot); vec3 own=hueOf(vQ), luna=PALE*0.62*wild*(1.0-0.75*cover)*mix(0.80,1.35,smoothstep(10.0,400.0,uAlt)); web=mix(web,min(web,0.60),wild);
+  own=mix(own,vec3(0.10,0.24,0.27)*(0.4+dot(own,vec3(0.5))),0.88*high);   // from above only the memories are bright and coloured
   if(wet<1.0){
     float high=clamp(h/17.0,0.0,1.0), steep=1.0-dot(N,n), mix1=ns(vQ/37.0), mix2=foot<8.0?ns(vQ/3.1):0.5;
     vec3 wood=mix(vec3(0.085,0.030,0.062),vec3(0.135,0.066,0.050),mix1), dry=mix(vec3(0.27,0.17,0.115),vec3(0.20,0.125,0.12),mix2), stone=mix(vec3(0.21,0.195,0.21),vec3(0.36,0.34,0.36),mix2);
@@ -350,9 +347,9 @@ void main(){
     float s=max(0.0,dot(N,SUN)); col=c*(sun*s*0.32+sky*(0.55+0.45*dot(N,n)));
     col+=c*moon*mix(1.0,4.2,near)*(0.09+0.91*max(0.0,dot(N,KEY))*lit); col+=c*mix(uLamp,uHue,uForm)*shine*7.0*max(0.0,dot(N,lamp/ld)*0.6+0.4)/(0.6+ld*ld);
     float grows=smoothstep(0.0,0.6,h)*smoothstep(0.75,0.35,high); col+=mix(uHue,uHue2,mix1)*web*grows*night*(0.055+0.30*exp(-r/330.0))*smoothstep(5.0,40.0,r)*(1.0-0.6*uFocus);
-    if(wild>0.0){ // The forests of the outside: moonlight on the relief, crowns that shine, threads that all lead to the tree, and lamps among them.
+    if(wild>0.0){ // The forests of the outside: moonlight on the relief, crowns that shine, threads that all lead to the tree. All of it is nature: what shines for a memory is drawn by topics.ts.
       float live=grows*far_, tree=woods(vQ,foot); vec3 cold=vec3(dot(c,vec3(0.4)))*vec3(0.62,0.80,1.10);
-      col+=cold*luna*mix(0.55,2.6,smoothstep(16.0,6.0,r))*(0.10+1.25*max(0.0,dot(N,LUNA)))+wild*(own*tree*live*(0.15+0.10*pull)*mix(1.0,3.0,smoothstep(0.8,4.0,foot))+own*web*grows*max(far_,0.30)*(0.16+0.50*pull)+vec3(0.45,0.80,1.0)*web*web*grows*far_*(0.05+0.26*pull)+vec3(1.0,0.52,0.15)*lamps(vQ,foot)*live*mix(1.6,4.0,smoothstep(1.5,6.0,foot))); }
+      col+=cold*luna*mix(0.55,2.6,smoothstep(16.0,6.0,r))*(0.10+1.25*max(0.0,dot(N,LUNA)))+wild*(own*tree*live*(0.15+0.10*pull)*mix(1.0,1.3,high)+own*web*grows*max(far_,0.30)*(0.16+0.50*pull)+vec3(0.45,0.80,1.0)*web*web*grows*far_*(0.05+0.26*pull)); }
     // Where 守汐 hangs over the shore the tide has just left: a film of water on the sand, whole underneath, in patches further out.
     if(uWet*uMirrorA>0.0&&r<8.0){ vec4 a=nd(vQ*1.1+5.0), b=nd(vQ*4.3+vec3(uTime*0.10,0.0,uTime*0.07)); float film=uWet*uMirrorA*smoothstep(7.5,2.5,r+(a.x-0.5)*3.0);
       vec3 g=vec3(a.y,0.0,a.w)*0.010+vec3(b.y,0.0,b.w)*0.007, W=normalize(n-g), v=reflect(d,W); v=normalize(v+n*max(0.0,0.02-dot(v,n))); float F=0.02+0.98*pow(1.0-max(dot(W,-d),0.0),5.0);
@@ -378,7 +375,7 @@ void main(){
     if(wild>0.0){ // Currents that shine, turned around each other, and the moon on the water.
       vec3 p=vQ/250.0; p+=(vec3(few(p*1.3),few(p*1.3+7.0),few(p*1.3+15.0))-0.5)*1.9+vec3(uTime*0.0016,0.0,0.0); float s=few(p*1.7), e=abs(s-0.5), swirl=exp(-e*e*900.0)*0.55+exp(-e*e*90.0)*0.16, seen=smoothstep(0.42,0.66,ns(vQ/420.0+17.0)), coast=exp(min(h,0.0)*0.55);
       vec3 hv=normalize(LUNA-d); float nh=max(0.0,dot(W,hv)); sea+=wild*(body*luna*(0.5+1.4*max(0.0,dot(n,LUNA)))+vec3(0.004,0.018,0.060)*(0.4+max(0.0,dot(n,LUNA)))+PALE*(pow(nh,20.0)*0.075+pow(nh,110.0)*0.10)*mix(0.12,1.0,smoothstep(20.0,500.0,uAlt))*(1.0-0.8*cover));
-      sea+=wild*far_*own*(swirl*seen*0.24*(0.5+ns(vQ/34.0))*mix(1.0,2.0,smoothstep(0.8,4.0,foot))+coast*0.13+web*0.05); sea+=wild*mix(uHue,uHue2,ns(vQ/3.0))*exp(min(h,0.0)*16.0)*smoothstep(0.30,0.70,ns(vQ/0.9+vec3(uTime*0.10,0.0,uTime*0.07)))*0.34*smoothstep(60.0,6.0,r); }
+      sea+=wild*far_*own*(swirl*seen*0.24*(0.5+ns(vQ/34.0))+coast*0.13+web*0.05); sea+=wild*mix(uHue,uHue2,ns(vQ/3.0))*exp(min(h,0.0)*16.0)*smoothstep(0.30,0.70,ns(vQ/0.9+vec3(uTime*0.10,0.0,uTime*0.07)))*0.34*smoothstep(60.0,6.0,r); }
     col=mix(col,sea,wet);
   }
   // From above, the place itself: slow rings of light that run out over sea and land.

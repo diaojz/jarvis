@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
-from . import atlas, brain, config, demo, embed, fog, grow, handoff, ingest, media, mock, pack, store, tts
+from . import atlas, brain, config, demo, embed, fog, glow, grow, handoff, ingest, media, mock, pack, store, tts
 
 LOCAL = {"127.0.0.1", "localhost", "[::1]"}
 
@@ -325,6 +325,10 @@ def people(pid: str): return V(pid).people()
 
 @app.get("/api/p/{pid}/atlas")
 def get_atlas(pid: str): return Response(atlas.raw(V(pid)), media_type="application/json")
+
+
+@app.get("/api/p/{pid}/glow")
+def get_glow(pid: str): return glow.of(fog._v(pid))
 
 
 @app.get("/api/p/{pid}/search")

@@ -35,7 +35,7 @@ void main(){ float r=length(vUv), t=uTime*0.10+vL.w*17.0; if(r>1.0) discard;
   gl_FragColor=vec4(mix(mist,lamp,vL.x)*uA*vEdge,1.0); }` }))
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false
     const scene = sky.tree.group.parent as THREE.Scene
-    scene.add(this.mesh); scene.onBeforeRender = (_r, _s, cam) => this.frame(cam)
+    scene.add(this.mesh); sky.onframe.push(cam => this.frame(cam))
     this.box.addEventListener('wheel', e => { e.preventDefault(); document.getElementById('sky')!.dispatchEvent(new WheelEvent('wheel', e)) }, { passive: false })
   }
 
