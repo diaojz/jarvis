@@ -479,5 +479,5 @@ def interview(v) -> dict:
     return {"groups": groups, "done": sum(i["done"] for g in groups for i in g["items"]), "total": sum(len(g["items"]) for g in groups)}
 
 
-def answer(v, q, a):
-    return ingest.add_note(v.id, f"问：{q}\n{v.persona['name']}答：{a}", title=q[:60], kind="interview", meta={"q": q})
+def answer(v, q, a, private=False):
+    return ingest.add_note(v.id, f"问：{q}\n{v.persona['name']}答：{a}", title=q[:60], kind="interview", meta={"q": q} | ({"tier": "local"} if private else {}))

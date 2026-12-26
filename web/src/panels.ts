@@ -436,7 +436,7 @@ const settings: Panel = async (c, box, alive) => {
     h('h3', {}, '对话'), h('label', { class: 'check' }, learn, '把我在对话里说的话长成记忆'),
     h('p', { class: 'hint' }, '只收你自己的原话，不收 JARVIS、2030 和分身说的，每一片都能撤回。私密对话只交给本机模型。'),
     h('h3', {}, '自我进化'), h('label', { class: 'check' }, muse, '我不用的时候，让它重读新记忆'), field('每天最多调用模型', cap),
-    h('p', { class: 'hint' }, '用云端模型时会花钱。它找到的只是推断，放在「发现」里等你判断，你认可的才会影响回答。只留本机的记忆只交给本机模型。'), used,
+    h('p', { class: 'hint' }, '用云端模型时会花钱。它找到的只是推断，放在「发现」里等你判断，你认可的才会影响回答。只留本机的记忆只交给本机模型。你自己点的「封存预测」也算在次数里，这里关着时也能用。'), used,
     h('h3', {}, '语音'), field('服务', speech), geminiBox, relayBox, ownBox,
     h('label', { class: 'check' }, caption, '导入照片和视频时，用本机模型描述画面'),
     h('div', { class: 'row end' }, h('button', { type: 'button', onclick: act(async () => {

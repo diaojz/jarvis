@@ -247,7 +247,7 @@ def test_封存的预测揭晓前接口不返回(client, vault, model):
     assert client.post(f"{url}/seals/{s['id']}/hit", json={"hit": True}).status_code == 409
     o = client.post(f"{url}/seals/{s['id']}/open", json={"text": "留下了"}).json()
     assert o["pick"] == "会留在原来的公司" and o["intact"]
-    assert hashlib.sha256(f"{o['salt']}|{o['sealed']}".encode()).hexdigest() == s["hash"]
+    assert hashlib.sha256(f"{o['salt']}|{o['choice']}|{o['sealed']}".encode()).hexdigest() == s["hash"]
     assert client.post(f"{url}/seals/{s['id']}/open", json={"text": "其实走了"}).status_code == 409      # 看过之后不能再改
 
 
@@ -264,6 +264,7 @@ def test_样本不足十次不给百分比(client, vault, model):
     model.says = {"danger": False, "pick": "会去", "why": ""}
     url = f"/api/p/{vault.id}/evolve"
     for i in range(10):
+        (config.DATA / "evolve.json").unlink(missing_ok=True)            # 每天只有六次，这里当作隔了几天
         sid = client.post(url + "/seals", json={"text": f"第{i}次要不要去爬山"}).json()["id"]
         client.post(f"{url}/seals/{sid}/open", json={"text": "去了"})
         score = client.post(f"{url}/seals/{sid}/hit", json={"hit": i > 2}).json()["score"]
@@ -274,6 +275,75 @@ def test_样本不足十次不给百分比(client, vault, model):
 def test_危险的选择不预测而是给求助办法(client, vault, model):
     r = client.post(f"/api/p/{vault.id}/evolve/seals", json={"text": "我不想活了要不要写遗书"})
     assert r.status_code == 422 and "12356" in r.json()["detail"] and not model.asked
+
+
+def test_私密问题的回答也只留本机(client, vault, model):
+    pa, pb = "体检报告说我血压偏高要复查", "我又把降压药停了两个星期"
+    note(vault, pa, 100, private=True), note(vault, pb, private=True)
+    model.says = lambda s: {"questions": [{"text": "你为什么停了降压药", "sources": [{"id": n_of(s, pb), "quote": pb}]}]}
+    evolve.evolve(vault)
+    x, = evolve.insights(vault)
+    r = client.post(f"/api/p/{vault.id}/evolve/insights/{x['id']}/answer", json={"text": "吃了头晕"})
+    assert r.status_code == 200 and r.json()["insights"][0]["agreed"] == 1
+    assert json.loads(vault.db.execute("SELECT meta FROM docs WHERE kind='interview'").fetchone()[0])["tier"] == "local"
+    model.says = {}; model.asked.clear(); later(vault)
+    note(vault, A, 200), note(vault, B)
+    evolve.evolve(vault)
+    cloud = [q["system"] + q["text"] for q in model.asked if not q["private"]]
+    assert cloud and not any("降压药" in t or "头晕" in t for t in cloud)
+
+
+def test_普通问题的回答是普通记忆(client, vault, model):
+    note(vault, A, 200), note(vault, B)
+    model.says = lambda s: {"questions": [{"text": "出差前你在担心什么", "sources": [{"id": n_of(s, A), "quote": A}]}]}
+    evolve.evolve(vault)
+    url = f"/api/p/{vault.id}/evolve/insights/{evolve.insights(vault)[0]['id']}/answer"
+    assert client.post(url, json={"text": "  "}).status_code == 422
+    assert client.post(url, json={"text": "怕误了车"}).status_code == 200
+    assert "tier" not in json.loads(vault.db.execute("SELECT meta FROM docs WHERE kind='interview'").fetchone()[0])
+    assert client.post(f"/api/p/{vault.id}/evolve/insights/999/answer", json={"text": "怕误了车"}).status_code == 404
+
+
+def test_封存预测关着也能用但算在每天的次数里(client, vault, model):
+    config.save({"evolve": False})
+    model.says = {"danger": False, "pick": "会去", "why": ""}
+    url = f"/api/p/{vault.id}/evolve/seals"
+    codes = [client.post(url, json={"text": f"第{i}次要不要去爬山"}).status_code for i in range(8)]
+    assert codes == [200] * 6 + [429] * 2 and len(model.asked) == 6 == evolve.used()
+
+
+def test_设置文件写大了也不超过六次(vault):
+    config.save({"evolve_cap": 50})
+    assert sum(evolve._spend() for _ in range(20)) == 6 == evolve.cap()
+
+
+@pytest.mark.parametrize("text,quote,kept", [
+    ("那年夏天我没有从公司辞职去旅行", "从公司辞职去旅行", None),
+    ("今天很累。她说，我应该早点休息。晚安", "我应该早点休息", "她说，我应该早点休息"),
+    ("我不喜欢加班，但是喜欢这份工作", "喜欢这份工作", "我不喜欢加班，但是喜欢这份工作"),
+    ("我没有辞职", "我没有辞职", "我没有辞职"),
+    ("不过我还是决定搬家", "我还是决定搬家", "不过我还是决定搬家")])
+def test_依据补成整句且不截掉否定(text, quote, kept):
+    assert evolve._whole(quote, text) == kept
+
+
+def test_照片的描述不算本人的话(vault, model):
+    a = "画面里一个人独自坐在海边发呆"
+    note(vault, B), note(vault, A, 100)
+    cid = note(vault, a, 200)
+    with vault.tx() as db:
+        db.execute("UPDATE chunks SET kind='image' WHERE id=?", (cid,))
+    evolve.evolve(vault)
+    assert model.asked and a not in model.asked[0]["text"]
+
+
+def test_改了题目指纹也对不上(client, vault, model):
+    model.says = {"danger": False, "pick": "会去", "why": ""}
+    url = f"/api/p/{vault.id}/evolve/seals"
+    sid = client.post(url, json={"text": "周末要不要去爬山"}).json()["id"]
+    with vault.tx() as db:
+        db.execute("UPDATE seals SET choice='周末要不要去上班'")
+    assert client.post(f"{url}/{sid}/open", json={"text": "去了"}).json()["intact"] is False
 
 
 def test_旧库直接打开(vault):

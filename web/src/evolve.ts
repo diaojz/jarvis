@@ -26,7 +26,7 @@ export const found: Panel = async (c, box, alive) => {
     paint(await get<Evolve>(base))
   }) }, '封存一个预测')
   box.append(use, list, h('h3', {}, '封存预测'),
-    h('p', { class: 'hint' }, '写下一个还没做的选择，它先猜你会怎么选，锁起来。等你记下实际的选择，才能揭晓。'),
+    h('p', { class: 'hint' }, '写下一个还没做的选择，它先猜你会怎么选，锁起来。等你记下实际的选择，才能揭晓。每封存一个会调用一次模型，算在每天的次数里。'),
     ...DEMO ? [] : [choice, h('div', { class: 'row' }, lock)], tally, seals)
   paint(await get<Evolve>(base))
 }
@@ -44,8 +44,8 @@ function insight(c: Ctx, i: Insight, paint: (e: Evolve) => void) {
     h('div', { class: 'row' },
       ask && i.agreed !== 0 && h('button', { type: 'button', onclick: act(async () => {
       if (!a.value.trim()) return toast('先写下你的回答', true)
-      await post(`/p/${c.pid}/interview`, { q: i.text, a: a.value.trim() }); toast('已记住')
-      paint(await post<Evolve>(`/p/${c.pid}/evolve/insights/${i.id}`, { agreed: true })); await c.refresh()
+      const e = await post<Evolve>(`/p/${c.pid}/evolve/insights/${i.id}/answer`, { text: a.value.trim() })
+      toast(i.private ? '已记住，只留本机' : '已记住'); paint(e); await c.refresh()
     }) }, '回答并记住'),
       !ask && h('button', { type: 'button', class: 'ghost', 'aria-pressed': String(i.agreed === 1), onclick: say(true) }, '是这样'),
       h('button', { type: 'button', class: 'ghost', 'aria-pressed': String(i.agreed === 0), onclick: say(false) }, ask ? '别问这个' : '不是'),

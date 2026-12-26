@@ -9,7 +9,7 @@ test('样本不足十次时只说次数，不给百分比', () => {
   assert.match(score({ n: 0, hits: 0, need: 10, rate: null }), /还没有/)
 })
 
-test('关着的时候不说用了几次', () => {
-  assert.equal(spent({ on: false, used: 3, cap: 6 }), '自我进化没有打开')
+test('关着的时候说明没有打开，次数照样说：封存预测也算', () => {
+  assert.match(spent({ on: false, used: 3, cap: 6 }), /没有打开.*3 \/ 6/)
   assert.match(spent({ on: true, used: 3, cap: 6 }), /3 \/ 6/)
 })
