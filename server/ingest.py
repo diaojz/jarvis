@@ -85,6 +85,17 @@ def _original(v, path: Path, sha: str) -> str:
     return name
 
 
+def _own(v, doc: int) -> bool:
+    """From now on this stays on this machine, with the threads that quote it. Never the other way round. False when it already did."""
+    if doc in v.private_docs():
+        return False
+    with v.tx() as db:
+        meta = json.loads(db.execute("SELECT meta FROM docs WHERE id=?", (doc,)).fetchone()[0] or "{}") | {"tier": "local"}
+        db.execute("UPDATE docs SET meta=? WHERE id=?", (json.dumps(meta, ensure_ascii=False), doc))
+        db.execute("UPDATE OR REPLACE bonds SET private=1 WHERE private=0 AND (a IN (SELECT id FROM chunks WHERE doc_id=?) OR b IN (SELECT id FROM chunks WHERE doc_id=?))", (doc, doc))
+    return True
+
+
 def import_file(v: store.Vault, j: dict, path: Path, name: str, private=False, inner=False):
     """Any file is kept as it is; then what can be read out of it becomes memories. `inner`: it came out of an archive, and one inside that stays closed."""
     ext, why = path.suffix.lower(), ""
@@ -96,15 +107,18 @@ def import_file(v: store.Vault, j: dict, path: Path, name: str, private=False, i
     readable = ext in parsers.SUPPORTED - {".zip"}
     with path.open("rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
-    old = v.db.execute("SELECT id,chunks,file,meta FROM docs WHERE sha=?", (sha,)).fetchone()
+    old = v.db.execute("SELECT id,chunks,file FROM docs WHERE sha=?", (sha,)).fetchone()
+    owned = bool(old and private and _own(v, old["id"]))     # first of all: whatever comes next, it is private from here on
+    if owned and v.kv("portrait"):
+        j["warnings"].append(f"{name}：以前生成的画像可能用到过它，请重新提炼一次画像"[:200])
     if old and old["file"] and (old["chunks"] or not readable):
-        j["state"], j["step"] = "skipped", "内容完全相同，已跳过"
+        j["state"], j["step"] = ("done", "内容早就导入过，这次改成了只留本机") if owned else ("skipped", "内容完全相同，已跳过")
         return
     stored = _original(v, path, sha)
     if old:                                            # it came before originals were kept, or could not be read the last time
-        doc, meta = old["id"], json.loads(old["meta"] or "{}") | ({"tier": "local"} if private else {})
+        doc = old["id"]
         with v.tx() as db:
-            db.execute("UPDATE docs SET file=?,meta=? WHERE id=?", (stored, json.dumps(meta, ensure_ascii=False), doc))
+            db.execute("UPDATE docs SET file=? WHERE id=?", (stored, doc))
         if old["chunks"]:
             j["state"], j["step"] = "done", "这份资料早就导入过，这次补存了原件"
             return
@@ -234,8 +248,10 @@ def queue_path(pid, raw: str, private=False) -> list[dict]:
 
 def add_note(pid, text, title="手记", kind="note", when=None, meta=None) -> dict:
     v = store.vault(pid)
-    doc = v.add_doc(sha=store.sha(f"{kind}|{title}|{text}"), title=title, kind=kind, source="input", meta=meta)
+    doc = v.add_doc(sha=(sha := store.sha(f"{kind}|{title}|{text}")), title=title, kind=kind, source="input", meta=meta)
     if doc is None:
+        if (meta or {}).get("tier") == "local":
+            _own(v, v.db.execute("SELECT id FROM docs WHERE sha=?", (sha,)).fetchone()[0])
         return {"chunks": 0, "duplicate": True}
     n = v.add_chunks(doc, [{"kind": kind, "ts": when or time.time(), "text": t, "people": []} for t in parsers.split(text)])
     v.save_index()

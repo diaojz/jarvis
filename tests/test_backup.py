@@ -138,3 +138,25 @@ def test_refuses_bad_plans(client, vault, folder):
 def test_switching_off_keeps_the_copies(client, on, folder):
     assert client.delete("/api/backup").json()["on"] is False
     assert len(files(folder)) == 1 and not (config.DATA / "backup.json").exists()
+
+
+def test_new_settings_during_a_backup_get_their_own_copy(client, on, tmp_path_factory, monkeypatch):
+    import threading
+    write, began, gate = pack.write, threading.Event(), threading.Event()
+    def slow(*a):
+        began.set(); gate.wait(10)
+        write(*a)
+    monkeypatch.setattr(pack, "write", slow)
+    ingest.add_note(on.id, "第二段")
+    client.post("/api/backup/run"); assert began.wait(10)
+    new = tmp_path_factory.mktemp("new")
+    assert client.put("/api/backup", json={"dir": str(new), "password": "another-horse"}).status_code == 200
+    gate.set()
+    end = time.time() + 10
+    while not list(new.glob("*.jarvis")) and time.time() < end:
+        time.sleep(0.02)
+    settle()
+    f, = new.iterdir()
+    assert pack.restore(f, "another-horse")
+    s = client.get("/api/backup").json()["people"][0]
+    assert s["copies"] == 1 and s["at"] and backup.load()["people"][on.id]["file"] == f.name

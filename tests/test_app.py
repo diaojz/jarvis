@@ -167,3 +167,23 @@ def test_documents_are_found_by_name(client, pid):
     client.post(f"/api/p/{pid}/note", json={"text": "下了一场雨", "title": "秋天的记录"})
     assert [d["title"] for d in client.get(f"/api/p/{pid}/docs", params={"q": "春天"}).json()] == ["春天的计划"]
     assert client.get(f"/api/p/{pid}/docs", params={"q": "100%_"}).json() == []
+
+
+def test_the_same_again_but_private_becomes_private(client, vault, tmp_path):
+    from server import grow, ingest
+    j = lambda: {"state": "running", "step": "", "progress": 0, "warnings": [], "kept": 0}
+    ingest.add_note(vault.id, "手记一段")
+    for name, b in (("日记.txt", "去看了灯塔".encode()), ("模型.xyz", b"\x00raw")):
+        (tmp_path / name).write_bytes(b)
+        ingest.import_file(vault, j(), tmp_path / name, name)
+    a, b = [r[0] for r in vault.db.execute("SELECT id FROM chunks ORDER BY id")]
+    grow.bond(vault, a, b, kind="said", why="灯塔", src="t", ts=1.0)
+    vault.set_kv("portrait", {"summary": "爱看海"})
+    for name in ("日记.txt", "模型.xyz"):
+        ingest.import_file(vault, k := j(), tmp_path / name, name, private=True)
+        assert k["state"] == "done" and "只留本机" in k["step"] and "画像" in k["warnings"][0]
+        ingest.import_file(vault, k := j(), tmp_path / name, name)              # 不勾也不会改回去
+        assert k["state"] == "skipped"
+    assert len(vault.private_docs()) == 2 and vault.db.execute("SELECT private FROM bonds").fetchone()[0] == 1
+    ingest.add_note(vault.id, "手记一段", meta={"tier": "local"})
+    assert len(vault.private_docs()) == 3

@@ -28,10 +28,11 @@ def _save(d: dict):
     tmp.replace(config.DATA / "backup.json")
 
 
-def _note(pid: str, **kw):
+def _note(pid: str, plan: dict | None = None, **kw):
+    """`plan`: the settings this was done under. Nothing done under others says anything about the ones of now."""
     with _lock:
         d = load()
-        if d:                                        # switched off in the meantime: nothing to remember
+        if d and (plan is None or all(d[k] == plan[k] for k in ("dir", "key"))):     # not switched off or changed in the meantime
             d["people"][pid] = d["people"].get(pid, {}) | kw
             _save(d)
 
@@ -61,9 +62,9 @@ def _size(n: float) -> str:
     return f"{n / 2**30:.1f} GB" if n >= 2**30 else f"{max(1, n / 2**20):.0f} MB"
 
 
-def make(pid: str) -> Path:
+def make(pid: str, c: dict | None = None) -> Path:
     """One backup of one person, or a new look at the last one when nothing has changed since."""
-    c, v = load(), store.vault(pid)
+    c, v = c or load(), store.vault(pid)
     folder, key, salt = Path(c["dir"]), bytes.fromhex(c["key"]), bytes.fromhex(c["salt"])
     if not folder.is_dir():                          # not created here: a disk that is not plugged in would get a namesake on this one
         raise ValueError("找不到备份文件夹。如果它在移动硬盘上，请先接上硬盘")
@@ -107,7 +108,7 @@ def make(pid: str) -> Path:
             os.fsync(fd)
         finally:
             os.close(fd)
-    _note(pid, file=dest.name, want=want)
+    _note(pid, c, file=dest.name, want=want)
     for old in spare(copies(folder, pid)):
         old.unlink(missing_ok=True)
     return dest
@@ -115,16 +116,19 @@ def make(pid: str) -> Path:
 
 def run(pids: list[str]):
     with _one:
+        _busy.update(pids)                           # an earlier run may have taken them off while these were waiting
         for pid in pids:
-            _busy.add(pid)
+            if not (c := load()):                    # switched off in the meantime
+                _busy.discard(pid)
+                continue
             try:
-                make(pid)
-                _note(pid, at=time.time(), tried=time.time(), error="")
+                make(pid, c)
+                _note(pid, c, at=time.time(), tried=time.time(), error="")
             except KeyError:                         # deleted in the meantime
                 pass
             except Exception as e:
                 traceback.print_exc()
-                _note(pid, tried=time.time(), error=str(e) if isinstance(e, ValueError) else f"备份没有成功（{type(e).__name__}: {e}）"[:300])
+                _note(pid, c, tried=time.time(), error=str(e) if isinstance(e, ValueError) else f"备份没有成功（{type(e).__name__}: {e}）"[:300])
             finally:
                 _busy.discard(pid)
 
@@ -212,14 +216,17 @@ def plan(b: Plan):
         if c.get("dir") != str(folder):
             c |= {"dir": str(folder), "people": {}}
         _save(c)
-    return now()
+    return _go([p["id"] for p in store.personas()])  # also those being backed up right now: that one still follows the old settings
 
 
 @router.post("/run")
 def now():
     if not load():
         raise HTTPException(409, "还没有启用自动备份")
-    pids = [p["id"] for p in store.personas() if p["id"] not in _busy]
+    return _go([p["id"] for p in store.personas() if p["id"] not in _busy])
+
+
+def _go(pids: list[str]):
     _busy.update(pids)                               # seen at once by whoever asks next
     threading.Thread(target=run, args=(pids,), daemon=True, name="backup-now").start()
     return status()
