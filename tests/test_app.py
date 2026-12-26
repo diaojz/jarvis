@@ -1,6 +1,6 @@
 import io, json, zipfile
 import pytest
-from server import brain, config
+from server import brain, config, store
 
 
 @pytest.fixture
@@ -72,8 +72,8 @@ def test_zip_import(client, pid, wait):
         z.writestr("skip.exe", "x")
     client.post(f"/api/p/{pid}/files", files={"files": ("a.zip", b.getvalue())})
     j = wait(pid)[0]
-    assert j["state"] == "done" and j["chunks"] == 1               # 越界、隐藏和不支持的条目都被忽略
-    assert client.get(f"/api/p/{pid}/docs").json()[0]["title"] == "ok.txt"
+    assert j["state"] == "done" and j["chunks"] == 1               # 越界和隐藏的条目都被忽略
+    assert [(d["title"], d["kind"]) for d in client.get(f"/api/p/{pid}/docs").json()] == [("skip.exe", "file"), ("ok.txt", "note")]
 
 
 def test_cannot_import_own_data(client, pid):
@@ -99,3 +99,71 @@ def test_chat_reports_model_down(client, pid):
     ev = events(client.post(f"/api/p/{pid}/chat", json={"text": "你好"}))
     assert ev[-1][0] == "error" and "Ollama" in ev[-1][1]["message"]
     assert client.get(f"/api/p/{pid}/dialog").json() == []
+
+
+def send(client, pid, name, body, **data):
+    return client.post(f"/api/p/{pid}/files", files={"files": (name, body)}, data=data)
+
+
+@pytest.mark.parametrize("name", ["模型.xyz", "没有后缀", "坏的.docx", "空.txt", "坏的.zip"])
+def test_any_file_is_kept_as_it_is(client, pid, wait, name):
+    body = b"" if name == "空.txt" else b"\x00\x01 not what it says"
+    send(client, pid, name, body)
+    wait(pid)
+    d = client.get(f"/api/p/{pid}/docs").json()[0]
+    assert (d["title"], d["kind"], d["chunks"], d["file"]) == (name, "file", 0, 1)
+    r = client.get(f"/api/p/{pid}/docs/{d['id']}/file")
+    assert r.content == body and r.headers["content-disposition"].startswith("attachment") and r.headers["content-type"] == "application/octet-stream"
+    assert client.get(f"/api/p/{pid}/search", params={"q": name.split(".")[0]}).json()["files"][0]["id"] == d["id"]
+
+
+def test_a_stored_page_never_opens_here(client, pid, wait):
+    send(client, pid, "a.html", b"<script>alert(1)</script><p>hello there</p>")
+    wait(pid)
+    d = client.get(f"/api/p/{pid}/docs").json()[0]["id"]
+    assert client.get(f"/api/p/{pid}/media/{d}").status_code == 404
+
+
+def test_reading_that_failed_is_tried_again(client, pid, wait, monkeypatch):
+    from server import parsers
+    with monkeypatch.context() as m:
+        m.setattr(parsers, "parse", lambda p: 1 / 0)
+        send(client, pid, "a.txt", "海边的灯塔".encode(), private="true")
+        j = wait(pid)[0]
+    assert j["state"] == "failed" and "原件已保存" in j["error"]
+    send(client, pid, "a.txt", "海边的灯塔".encode())
+    wait(pid)
+    ds = client.get(f"/api/p/{pid}/docs").json()
+    assert len(ds) == 1 and ds[0]["chunks"] == 1 and ds[0]["private"] == 1       # 只留本机的标记不会因此丢掉
+
+
+def test_original_is_added_to_what_came_before(client, pid, wait):
+    send(client, pid, "a.txt", "海边的灯塔".encode()); wait(pid)
+    v = store.vault(pid)
+    (v.dir / "files" / v.db.execute("SELECT file FROM docs").fetchone()[0]).unlink()
+    with v.tx() as db:
+        db.execute("UPDATE docs SET file=NULL")
+    send(client, pid, "a.txt", "海边的灯塔".encode()); wait(pid)
+    d = client.get(f"/api/p/{pid}/docs").json()
+    assert len(d) == 1 and d[0]["chunks"] == 1
+    assert client.get(f"/api/p/{pid}/docs/{d[0]['id']}/file").content.decode() == "海边的灯塔"
+
+
+def test_locked_zip_is_kept_whole(client, pid, wait):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("ok.txt", "压缩包里的正文")
+        z.writestr("secret.txt", "锁住的")
+    raw = bytearray(b.getvalue())
+    i = raw.rindex(b"PK\x01\x02"); raw[i + 8] |= 1                                # 第二个条目标成有密码
+    raw[raw.index(b"PK\x03\x04", 10) + 6] |= 1
+    send(client, pid, "a.zip", bytes(raw))
+    assert wait(pid)[0]["state"] == "done"
+    assert {d["title"]: d["chunks"] for d in client.get(f"/api/p/{pid}/docs").json()} == {"ok.txt": 1, "a.zip": 0}
+
+
+def test_documents_are_found_by_name(client, pid):
+    client.post(f"/api/p/{pid}/note", json={"text": "种了一棵树", "title": "春天的计划"})
+    client.post(f"/api/p/{pid}/note", json={"text": "下了一场雨", "title": "秋天的记录"})
+    assert [d["title"] for d in client.get(f"/api/p/{pid}/docs", params={"q": "春天"}).json()] == ["春天的计划"]
+    assert client.get(f"/api/p/{pid}/docs", params={"q": "100%_"}).json() == []

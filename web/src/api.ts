@@ -12,7 +12,7 @@ export interface Stats { chunks: number; chars: number; first: number | null; la
 export type Star = [number, number, number, number, number, number, number | null, number]
 export interface Atlas { total: number; kinds?: string[]; /** How many of the last points came after the map was drawn. They are put beside the others, which stay where they are. */ late?: number; base?: [number, number]; clusters: { label: string; count: number; center: number[] }[]; edges: [number, number][]; points: Star[] }
 export interface Job { id: string; name: string; state: 'queued' | 'running' | 'done' | 'failed' | 'skipped'; step: string; progress: number; chunks: number; error: string; warnings: string[]; created: number }
-export interface Doc { id: number; title: string; kind: string; source: string; added: number; chunks: number; chars: number; private?: number; /** Only in the line that stands for all leaves from conversations. */ leaves?: number; text?: string; chunk?: number }
+export interface Doc { id: number; title: string; kind: string; source: string; added: number; chunks: number; chars: number; private?: number; /** The original is here and can be fetched. */ file?: number; /** Only in the line that stands for all leaves from conversations. */ leaves?: number; text?: string; chunk?: number }
 export interface Claim { text: string; evidence: number[] }
 export interface Portrait { summary: string; facts: Claim[]; traits: Claim[]; values: Claim[]; interests: Claim[]; relationships: Claim[]; habits: Claim[]; speaking_style: string; open_questions: string[]; updated: number; read: number; total: number }
 export interface Distill { state: 'running' | 'done' | 'failed'; step: string; progress: number; error: string }
@@ -23,7 +23,7 @@ export type Mode = 'jarvis' | 'twin' | 'future'
 /** True only in the public showcase build (`npm run build:demo`). */
 export const DEMO = import.meta.env.MODE === 'demo'
 
-export const KIND: Record<string, string> = { chat: '聊天', note: '笔记', post: '发帖', voice: '语音', video: '视频', image: '照片', call: '通话', mail: '邮件', event: '日程', contact: '联系人', web: '浏览', interview: '访谈', said: '对话', text: '文本' }
+export const KIND: Record<string, string> = { chat: '聊天', note: '笔记', post: '发帖', voice: '语音', video: '视频', image: '照片', call: '通话', mail: '邮件', event: '日程', contact: '联系人', web: '浏览', interview: '访谈', said: '对话', text: '文本', file: '文件' }
 
 async function fail(r: Response): Promise<never> {
   let msg = `请求失败（${r.status}）`
@@ -54,6 +54,7 @@ export async function raw(method: string, path: string, body?: unknown, signal?:
 
 export const get = async <T>(p: string): Promise<T> => (await raw('GET', p)).json()
 export const post = async <T>(p: string, b?: unknown): Promise<T> => (await raw('POST', p, b)).json()
+export const put = async <T>(p: string, b: unknown): Promise<T> => (await raw('PUT', p, b)).json()
 export const patch = async <T>(p: string, b: unknown): Promise<T> => (await raw('PATCH', p, b)).json()
 export const del = async <T>(p: string): Promise<T> => (await raw('DELETE', p)).json()
 

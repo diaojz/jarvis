@@ -11,6 +11,7 @@ import { Hands } from './hands'
 import { HandPointer } from './pointer'
 import type { Did } from './pointer'
 import { Hud } from './hud'
+import type { Backup } from './keep'
 import { PANELS, restoreDialog, tier } from './panels'
 import { Stage } from './stage'
 import { NAME } from './planet'
@@ -288,10 +289,27 @@ async function refresh() {
   sky.months(st.months); hud.set({ 记忆: `${num(st.chunks)} 段`, 人物: `${num(ctx.stats.people)} 位` })
 }
 
+/** A backup that quietly stopped is worse than none, so a failure shows wherever you are. */
+let backupSeen = 0, backupError = ''
+function backupState(b: Backup) {
+  const s = nav.querySelector<HTMLElement>('[data-k=settings]')
+  s?.classList.toggle('alert', !!b.error)
+  if (b.error) s?.setAttribute('title', b.error); else s?.removeAttribute('title')
+  if (b.error && b.error !== backupError) toast(b.error, true)
+  backupError = b.error
+}
+addEventListener('jarvis:backup', e => backupState((e as CustomEvent<Backup>).detail))
+async function watchBackup() {
+  if (DEMO || Date.now() - backupSeen < 300000) return
+  backupSeen = Date.now()
+  await get<Backup>('/backup').then(backupState, () => { backupSeen = 0 })
+}
+
 async function poll() {
   clearTimeout(pollTimer)
   const pid = ctx.pid
   if (!pid) return
+  void watchBackup()
   let busy = false
   try {
     const js = await get<Job[]>(`/p/${pid}/jobs`)

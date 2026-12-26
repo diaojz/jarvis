@@ -6,7 +6,7 @@ JARVIS 是一个本地优先的个人记忆与数字分身智能体：Python（F
 
 ## 目录约定
 
-- `server/`：后端全部模块（`app.py` 入口、`brain.py` 模型调用、`alias.py` 发往云端前隐名、`grow.py` 对话长成记忆与光脉、`evolve.py` 空闲整理与封存预测、`future.py` 与 `fog.py` 2030 对话、`glow.py` 星球亮度依据、`store.py` 检索与存储、`ingest.py` 导入队列、`handoff.py` 交给 AI 的导入说明与接口、`parsers.py` 解析器、`media.py` 语音与视觉、`tts.py` 本机真人声、`config.py` 配置与路径）。
+- `server/`：后端全部模块（`app.py` 入口、`brain.py` 模型调用、`alias.py` 发往云端前隐名、`grow.py` 对话长成记忆与光脉、`evolve.py` 空闲整理与封存预测、`future.py` 与 `fog.py` 2030 对话、`glow.py` 星球亮度依据、`store.py` 检索与存储、`ingest.py` 导入队列、`handoff.py` 交给 AI 的导入说明与接口、`parsers.py` 解析器、`media.py` 语音与视觉、`tts.py` 本机真人声、`pack.py` 加密包、`backup.py` 自动备份、`archive.py` 开放格式导出、`config.py` 配置与路径）。
 - `web/`：前端 Vite + TypeScript 源码在 `web/src/`，构建产物在 `web/dist/`（已忽略，不入库）。
 - `data/`、`models/`、`.build/`、`web/public/mp/`：运行时数据、本地模型与构建日志，全部在 `.gitignore` 中，禁止提交。
 - `tests/`：pytest 测试目录。
@@ -37,6 +37,8 @@ JARVIS 是一个本地优先的个人记忆与数字分身智能体：Python（F
 - **本地安全**：`server/app.py` 仅监听本机回环并校验 Host/Origin，不得放宽为对外监听或通配 CORS。
 - **联网搜索**：联网步骤只能收到 `brain.py` 中 `public_queries` 过滤后的搜索词，不得传入记忆原文；汇总作答步骤不得带工具，防止网页内容诱导外泄。
 - **模型调用**：每个 `brain.stream` / `brain.complete` 都要传 `v=v`（云端隐名靠它，`tests/test_alias.py` 会查）。
+- **备份与导出**：新增数据表必须登记到 `archive.py` 的 `TABLES`，否则导出会漏（`tests/test_archive.py` 会查）；`.jarvis` 旧包必须一直能恢复；备份密码不得落盘或进日志，新备份核对通过之前不得删旧的。
+- **原件**：任意文件只经 `/docs/{doc}/file` 强制下载，页面内打开仅限 `parsers.MEDIA` 里的后缀。
 - **只留本机**：`tier=local` / `private=1` 的内容只能交给 `private=True` 的本机模型；由它产生的问题、回答、推断、光脉同样要标为只留本机。
 - **记忆只收原话**：AI 写的话不能成为关于使用者的事实；从对话收进记忆的必须是使用者原话，由代码逐字校验。推断单独存表，使用者认可后才影响回答，且不冒充记忆。
 - **危险的话**：流露自伤或危险的内容不收成记忆，不拿来整理或预测。

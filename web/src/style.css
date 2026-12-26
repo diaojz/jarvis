@@ -177,12 +177,16 @@ nav button[aria-pressed=true] { color: var(--accent); border-left-color: var(--g
 .drop:hover { background: hsl(var(--hue) 40% 50% / .1); }
 .drop span { font-size: 13px; color: var(--dim); }
 .jobs, .list, .docs { display: flex; flex-direction: column; gap: 8px; }
-.job, .doc { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.job, .doc { display: grid; grid-template-columns: 1fr auto auto; gap: 0 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .job > *, .doc .name, .doc .step { grid-column: 1; min-width: 0; }
 .job > * { grid-column: 1 / -1; }
 .job progress { margin-top: 6px; }
 .job.failed .step { color: var(--bad); }
-.doc button { grid-column: 2; grid-row: 1 / 3; padding: 2px 10px; font-size: 13px; }
+.doc button, .doc .get { grid-column: 3; grid-row: 1 / 3; padding: 2px 10px; font-size: 13px; }
+.doc .get { grid-column: 2; color: var(--accent); }
+.auto { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.auto code { overflow-wrap: anywhere; }
+nav button.alert::after { content: ' !'; color: var(--bad); font-weight: 700; }
 .leaves { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .leaves summary { cursor: pointer; }
 .leaves summary .step { display: block; }

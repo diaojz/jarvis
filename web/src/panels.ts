@@ -1,10 +1,12 @@
 import { forget } from './face'
 import type { Quality } from './pace'
-import { del, events, get, patch, post, raw, DEMO, KIND } from './api'
+import { del, events, get, patch, post, put, raw, DEMO, KIND } from './api'
 import type { Claim, Distill, Doc, Evolve, Interview, Job, Memory, Persona, Person, Portrait, Settings, Stats, System } from './api'
 import { act, clock, day, h, modal, num, size, toast } from './dom'
 import { found } from './evolve'
 import { pieces } from './find'
+import { told } from './keep'
+import type { Backup } from './keep'
 import { spent } from './score'
 import type { Stage } from './stage'
 import { record } from './voice'
@@ -50,6 +52,8 @@ export function micButton(target: HTMLTextAreaElement | HTMLInputElement) {
 }
 
 const field = (label: string, input: HTMLElement, hint?: string) => h('label', { class: 'field' }, h('span', {}, label), input, hint && h('small', {}, hint))
+/** A plain link: the browser writes it to disk itself, however large it is. */
+const fetched = (pid: string, d: { id: number; title: string }) => h('a', { class: 'get', href: `/api/p/${pid}/docs/${d.id}/file`, download: '', 'aria-label': `下载 ${d.title}` }, '下载')
 const empty = (text: string, ...more: Node[]) => h('div', { class: 'empty' }, h('p', {}, text), ...more)
 
 // ---------------------------------------------------------------- import
@@ -81,9 +85,12 @@ const feed: Panel = async (c, box, alive) => {
   const title = h('input', { placeholder: '标题（可不填）', maxlength: 120, 'aria-label': '标题' })
   const note = h('textarea', { rows: 4, placeholder: '写下一段想让 JARVIS 记住的事', 'aria-label': '手记内容' })
   const sources = h('div', { class: 'row wrap' }), jobs = h('div', { class: 'jobs' }), docs = h('div', { class: 'docs' })
+  const seek = h('input', { type: 'search', placeholder: '按文件名找', 'aria-label': '按文件名找资料', hidden: true })
+  let typed = 0, asked = 0
+  seek.addEventListener('input', () => { clearTimeout(typed); typed = window.setTimeout(() => void list().catch(e => toast(e.message, true)), 260) })
   box.append(
     pick,
-    h('button', { class: 'drop', type: 'button', onclick: () => pick.click() }, h('b', {}, '选择文件，或直接拖进窗口'), h('span', {}, '聊天记录、文档、照片、录音、视频、压缩包')),
+    h('button', { class: 'drop', type: 'button', onclick: () => pick.click() }, h('b', {}, '选择文件，或直接拖进窗口'), h('span', {}, '什么文件都可以。聊天记录、文档、照片、录音、视频会读成记忆，读不懂的也会原样保存')),
     h('label', { class: 'check' }, own, '只留本机：家人、工作等内容只由这台电脑上的模型读取，对拖进来的文件、下面的文件夹和手记都生效'),
     jobs,
     h('h3', {}, '导入文件夹'),
@@ -102,7 +109,7 @@ const feed: Panel = async (c, box, alive) => {
       await c.refresh(); if (alive()) await list()
     }) }, '记住')),
     h('h3', {}, '这台电脑上的数据'), sources,
-    h('h3', {}, '已导入'), docs)
+    h('h3', {}, '已导入'), seek, docs)
 
   const drawJobs = () => {
     if (!alive()) return
@@ -139,15 +146,18 @@ const feed: Panel = async (c, box, alive) => {
     return all
   }
   async function list() {
-    const ds = await get<Doc[]>(`/p/${c.pid}/docs`)
+    const my = ++asked, name = seek.value.trim(), ds = await get<Doc[]>(`/p/${c.pid}/docs${name ? `?q=${encodeURIComponent(name)}` : ''}`)
+    if (my !== asked) return
+    if (!name) seek.hidden = ds.length < 9
     docs.replaceChildren(...(ds.length ? ds.map(d => d.leaves ? said(d) : h('div', { class: 'doc' },
-      h('span', { class: 'name' }, d.title), h('span', { class: 'step' }, `${KIND[d.kind] ?? d.kind} · ${num(d.chunks)} 段 · ${day(d.added)}${d.private ? ' · 只留本机' : ''}`),
+      h('span', { class: 'name' }, d.title), h('span', { class: 'step' }, `${KIND[d.kind] ?? d.kind} · ${d.kind === 'file' ? '只存原件' : `${num(d.chunks)} 段`} · ${day(d.added)}${d.private ? ' · 只留本机' : ''}`),
+      !!d.file && fetched(c.pid, d),
       h('button', { class: 'ghost', type: 'button', 'aria-label': `删除 ${d.title}`, onclick: () => {
-        const m = modal('删除这份资料？', h('p', {}, `「${d.title}」和它的 ${num(d.chunks)} 段记忆会从 JARVIS 里删除，不能恢复。你电脑上的原文件不受影响。`),
+        const m = modal('删除这份资料？', h('p', {}, `「${d.title}」和它的 ${num(d.chunks)} 段记忆会从 JARVIS 里删除，不能恢复。${d.file ? 'JARVIS 存的那份原件也一起删除，' : ''}你自己放在别处的文件不受影响。`),
           h('div', { class: 'row end' }, h('button', { class: 'danger', onclick: act(async () => {
             await del(`/p/${c.pid}/docs/${d.id}`); m.close(); toast('已删除'); await c.refresh(); if (alive()) await list()
           }) }, '删除')))
-      } }, '删除'))) : [empty('还没有资料。先拖几个文件进来。')]))
+      } }, '删除'))) : [empty(name ? '没有这个名字的资料。' : '还没有资料。先拖几个文件进来。')]))
   }
   const [cs] = await Promise.all([get<{ id: string; name: string; found: boolean }[]>('/connectors'), list()])
   sources.replaceChildren(...cs.map(s => h('button', { type: 'button', class: 'ghost', disabled: !s.found, title: s.found ? '只读取副本，不改动原数据' : '这台电脑上没有找到', onclick: act(async () => {
@@ -217,21 +227,24 @@ const search: Panel = async (c, box, alive, arg) => {
   const who = h('select', { 'aria-label': '人物' }, h('option', { value: '' }, '所有人'), c.stats.people_top.filter(p => !p.self).map(p => h('option', { value: p.name }, p.name)))
   if (arg && ![...who.options].some(o => o.value === arg)) who.append(h('option', { value: arg }, arg))
   const reply = h('section', { class: 'reply', hidden: true, 'aria-label': 'AI 答案' })
-  const info = h('p', { class: 'hint' }), list = h('div', { class: 'list' })
+  const info = h('p', { class: 'hint' }), list = h('div', { class: 'list' }), named = h('section', { class: 'docs', hidden: true, 'aria-label': '文件' })
   let turn = 0, t = 0, asking: AbortController | null = null
 
   const run = async () => {
     clearTimeout(t)
     const my = ++turn, text = q.value.trim() || who.value
-    if (!text) { list.replaceChildren(); info.textContent = ''; c.sky.highlight(null); return }
+    if (!text) { list.replaceChildren(); named.hidden = true; info.textContent = ''; c.sky.highlight(null); return }
     const p = new URLSearchParams({ q: text, k: '40' })
     if (kind.value) p.set('kind', kind.value)
     if (who.value) p.set('person', who.value)
     try {
-      const r = await get<{ hits: Memory[]; total: number; ms: number }>(`/p/${c.pid}/search?${p}`)
+      const r = await get<{ hits: Memory[]; files?: Doc[]; total: number; ms: number }>(`/p/${c.pid}/search?${p}`)
       if (my !== turn || !alive()) return
       info.textContent = r.hits.length ? `本地找到 ${r.hits.length} 段相关记忆 · ↑ ↓ 选择，Enter 打开` : '本地没有相关记忆，可以按 Enter 让 AI 联网找。'
       list.replaceChildren(...r.hits.map(m => memoryCard(c, m, text)))
+      const fs = r.files ?? []
+      named.hidden = !fs.length
+      named.replaceChildren(h('h3', {}, '文件名里有'), ...fs.map(d => h('div', { class: 'doc' }, h('span', { class: 'name' }, d.title), h('span', { class: 'step' }, `${KIND[d.kind] ?? d.kind} · ${day(d.added)}${d.private ? ' · 只留本机' : ''}`), fetched(c.pid, d))))
       c.sky.highlight(r.hits.map(m => m.id))
     } catch (e) { toast((e as Error).message, true) }
   }
@@ -294,7 +307,7 @@ const search: Panel = async (c, box, alive, arg) => {
   })
   kind.addEventListener('change', run); who.addEventListener('change', run)
   box.append(h('form', { class: 'ask', onsubmit: (e: Event) => { e.preventDefault(); void ask() } }, q, go),
-    h('label', { class: 'net' }, net, demo ? '同时搜索互联网（体验版不可用）' : '同时搜索互联网'), h('div', { class: 'row' }, kind, who), reply, info, list)
+    h('label', { class: 'net' }, net, demo ? '同时搜索互联网（体验版不可用）' : '同时搜索互联网'), h('div', { class: 'row' }, kind, who), reply, named, info, list)
   if (arg) { who.value = arg; await run() }
   q.focus()
 }
@@ -356,9 +369,10 @@ const people: Panel = async (c, box, alive) => {
 
 // ---------------------------------------------------------------- settings
 export function restoreDialog(done: () => Promise<void>) {
-  const f = h('input', { type: 'file', accept: '.jarvis', 'aria-label': '备份文件' }), pw = h('input', { type: 'password', autocomplete: 'off' })
-  const m = modal('从备份恢复', field('备份文件', f), field('备份密码', pw), h('div', { class: 'row end' }, h('button', { onclick: act(async () => {
-    if (!f.files?.[0] || !pw.value) throw new Error('请选择备份文件并填写密码')
+  const f = h('input', { type: 'file', accept: '.jarvis,.zip', 'aria-label': '备份文件' }), pw = h('input', { type: 'password', autocomplete: 'off' })
+  const m = modal('从备份恢复', field('备份文件', f), field('备份密码', pw, '.jarvis 要填当时设的密码；.zip 是没有加密的开放格式，不用填'), h('div', { class: 'row end' }, h('button', { onclick: act(async () => {
+    if (!f.files?.[0]) throw new Error('请选择备份文件')
+    if (!pw.value && !/\.zip$/i.test(f.files[0].name)) throw new Error('请填写备份密码')
     const d = new FormData(); d.append('file', f.files[0]); d.append('password', pw.value)
     await post('/personas/restore', d); m.close(); await done(); toast('已恢复')
   }) }, '恢复')))
@@ -415,6 +429,7 @@ const settings: Panel = async (c, box, alive) => {
   const muse = h('input', { type: 'checkbox', checked: s.evolve, onchange: () => { void save({ evolve: muse.checked }).then(() => { toast(muse.checked ? '你不用它的时候，它会自己整理' : '不再自己整理'); void count() }, e => { muse.checked = !muse.checked; toast(e.message, true) }) } })
   const cap = h('select', { onchange: () => { void save({ evolve_cap: +cap.value }).then(count, e => { cap.value = String(c.sys.settings.evolve_cap); toast(e.message, true) }) } }, [1, 2, 3, 4, 5, 6].map(n => h('option', { value: n, selected: n === s.evolve_cap }, `${n} 次`)))
   void count()
+  const auto = h('div', { class: 'auto' })
   const save = async (b: Partial<Omit<Settings, 'api_key' | 'speech_key'>> & { api_key?: string; speech_key?: string }) => { c.sys.settings = await patch<Settings>('/settings', b) }
 
   box.append(
@@ -447,9 +462,52 @@ const settings: Panel = async (c, box, alive) => {
       toast(`${r.relay || c.sys.speech.gemini ? '云端' : '本机'}语音可用，听写结果：${r.text || '空'}`)
     }) }, '保存并试听')),
     h('h3', {}, '备份'), h('p', { class: 'hint' }, `${num(c.stats.docs)} 份资料，占用 ${size(c.stats.bytes)}。备份文件用密码加密，忘记密码就打不开。`),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', onclick: exportDialog }, '导出备份'), h('button', { type: 'button', class: 'ghost', onclick: () => restoreDialog(c.reboot) }, '从备份恢复')),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', onclick: exportDialog }, '导出备份'), h('button', { type: 'button', class: 'ghost', onclick: openDialog }, '导出开放格式'), h('button', { type: 'button', class: 'ghost', onclick: () => restoreDialog(c.reboot) }, '从备份恢复')),
+    h('h4', {}, '自动备份'), auto,
     h('h3', {}, '删除'), h('button', { type: 'button', class: 'danger', onclick: dropDialog }, `删除「${p.name}」`))
 
+  function openDialog() {
+    const m = modal('导出开放格式', h('p', {}, '得到一个普通的 zip：原件、文字版和全部数据，不装 JARVIS 也能打开，也能再恢复回来。'),
+      h('p', { class: 'warn' }, '这个文件没有加密，「只留本机」的内容也在里面，谁拿到都能看。请放在自己信得过的地方。'),
+      h('div', { class: 'row end' }, h('button', { onclick: act(async b => {
+        b.textContent = '正在打包'
+        try {
+          const { key } = await post<{ key: string }>(`/p/${c.pid}/archive`)
+          h('a', { href: `/api/archive/${key}`, download: '' }).click(); m.close(); toast('已交给浏览器下载')
+        } finally { b.textContent = '导出' }
+      }) }, '导出')))
+  }
+  function autoDialog(b: Backup) {
+    const dir = h('input', { value: b.dir ?? '', placeholder: '/Volumes/移动硬盘/JARVIS 备份' })
+    const x = h('input', { type: 'password', autocomplete: 'new-password' }), y = h('input', { type: 'password', autocomplete: 'new-password' })
+    const m = modal('自动备份', field('备份文件夹', dir, '先建好，再填完整路径。最好在另一块硬盘上'),
+      field(b.on ? '换一个密码（留空则不变）' : '备份密码', x, '至少 8 位'), field('再输一次', y),
+      h('p', { class: 'warn' }, '密码不会存下来，忘了就打不开备份，谁也找不回，请记在别处。'),
+      h('p', { class: 'hint' }, '为了每天自动加密，这台电脑上会存一把由密码算出来的钥匙，只有你的系统账号能读。换密码以后，旧备份仍用旧密码打开。'),
+      h('div', { class: 'row end' }, h('button', { onclick: act(async () => {
+        if (!dir.value.trim()) throw new Error('请填写备份文件夹')
+        if (!b.on && !x.value) throw new Error('请设置密码')
+        if (x.value !== y.value) throw new Error('两次输入的密码不一样')
+        const r = await put<Backup>('/backup', { dir: dir.value.trim(), password: x.value }); m.close(); toast('自动备份已打开，正在做第一份'); drawAuto(r)
+      }) }, b.on ? '保存' : '打开')))
+  }
+  /** Every person is covered by one setting, so all of them are listed whoever is on screen. */
+  function drawAuto(b: Backup) {
+    if (!alive()) return
+    dispatchEvent(new CustomEvent('jarvis:backup', { detail: b }))
+    const set = h('button', { type: 'button', class: 'ghost', onclick: () => autoDialog(b) }, b.on ? '修改' : '打开自动备份')
+    if (!b.on) return auto.replaceChildren(h('p', { class: 'hint' }, '没有打开。打开后每天备份一次所有人物，加密，写完会真的解开核对一遍，再清理旧的。'), set)
+    auto.replaceChildren(h('p', { class: 'hint' }, '每天一次，存到 ', h('code', {}, b.dir!), '。留最近 3 份，以及最近 7 天、4 周、6 个月各一份。'),
+      b.beside ? h('p', { class: 'warn' }, '这个文件夹和数据在同一块硬盘上，硬盘坏了会一起丢。最好换到另一块硬盘。') : '',
+      ...b.people.map(k => h('p', { class: k.error && !k.running ? 'warn' : 'hint' }, `${k.name}：${told(k, Date.now() / 1000)}`)),
+      h('div', { class: 'row wrap' }, h('button', { type: 'button', class: 'ghost', disabled: b.people.some(k => k.running), onclick: act(async () => drawAuto(await post<Backup>('/backup/run'))) }, '立即备份'), set,
+        h('button', { type: 'button', class: 'ghost', onclick: () => {
+          const m = modal('关闭自动备份？', h('p', {}, '以后不再自动备份，这台电脑上的钥匙会删掉。已有的备份都留着，仍用原来的密码打开。'),
+            h('div', { class: 'row end' }, h('button', { onclick: act(async () => { const r = await del<Backup>('/backup'); m.close(); drawAuto(r) }) }, '关闭自动备份')))
+        } }, '关闭')))
+    if (b.people.some(k => k.running)) setTimeout(() => { if (alive()) void loadAuto() }, 1500)
+  }
+  function loadAuto() { return get<Backup>('/backup').then(drawAuto, e => auto.replaceChildren(h('p', { class: 'warn' }, (e as Error).message))) }
   function exportDialog() {
     const a = h('input', { type: 'password', autocomplete: 'new-password' }), b = h('input', { type: 'password', autocomplete: 'new-password' })
     const m = modal('导出备份', field('设置密码', a), field('再输一次', b), h('div', { class: 'row end' }, h('button', { onclick: act(async () => {
@@ -467,6 +525,7 @@ const settings: Panel = async (c, box, alive) => {
         await del(`/p/${c.pid}?confirm=${encodeURIComponent(t.value)}`); forget(c.pid); m.close(); await c.reboot(); toast('已删除')
       }) }, '永久删除')))
   }
+  if (DEMO) auto.replaceChildren(h('p', { class: 'hint' }, '体验版没有这项。')); else void loadAuto()
   const vs = await get<string[]>('/voices').catch(() => [] as string[])
   if (alive() && vs.length) { voice.replaceChildren(...[...new Set([s.voice, ...vs])].map(v => h('option', { value: v }, v))); voice.value = s.voice }
 }

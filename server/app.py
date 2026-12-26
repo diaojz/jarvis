@@ -1,6 +1,7 @@
 """HTTP API. Listens on loopback only; refuses foreign Host/Origin so web pages cannot reach the vaults."""
-import asyncio, base64, hmac, json, os, re, shutil, tempfile, threading, traceback
+import asyncio, base64, hmac, json, os, re, secrets, shutil, tempfile, threading, traceback
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 import httpx
@@ -10,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
-from . import atlas, brain, config, demo, embed, evolve, fog, glow, grow, handoff, ingest, media, mock, pack, store, tts
+from . import archive, atlas, backup, brain, config, demo, embed, evolve, fog, glow, grow, handoff, ingest, media, mock, pack, parsers, store, tts
 
 LOCAL = {"127.0.0.1", "localhost", "[::1]"}
 
@@ -43,6 +44,7 @@ async def life(_):
     ingest.start()
     grow.start()
     evolve.start()
+    backup.start()
     threading.Thread(target=warm, daemon=True).start()
     yield
 
@@ -278,11 +280,12 @@ def demo_persona():
 
 
 @app.post("/api/personas/restore")
-def restore(file: UploadFile = File(), password: str = Form()):
+def restore(file: UploadFile = File(), password: str = Form("")):
     with tempfile.NamedTemporaryFile() as t:
         shutil.copyfileobj(file.file, t)
         t.flush()
-        p = pack.restore(Path(t.name), password)
+        t.seek(0)
+        p = archive.restore(Path(t.name)) if t.read(4) == b"PK\x03\x04" else pack.restore(Path(t.name), password)
     config.save({"active": p["id"]})
     return p
 
@@ -297,7 +300,7 @@ def drop_persona(pid: str, confirm: str):
     if confirm != V(pid).persona["name"]:
         raise HTTPException(400, "名字不一致，没有删除")
     if any(j["persona"] == pid and j["state"] in ("running", "queued") for j in ingest.jobs.values()) or \
-            brain.distilling.get(pid, {}).get("state") == "running" or evolve.running(pid):
+            brain.distilling.get(pid, {}).get("state") == "running" or evolve.running(pid) or backup.running(pid):
         raise HTTPException(409, "还有任务在处理，等它结束再删除")
     store.destroy(pid)
     return {"ok": True}
@@ -318,6 +321,35 @@ def export(pid: str, b: Pw):
         os.unlink(name)
         raise
     return FileResponse(name, filename=f"{v.persona['name']}.jarvis", background=BackgroundTask(os.unlink, name))
+
+
+_ready: dict[str, tuple[Path, str]] = {}             # archives waiting to be fetched, by a word nobody can guess
+
+
+@app.post("/api/p/{pid}/archive")
+def make_archive(pid: str):
+    """Made first and fetched after: it can be many gigabytes, which a browser saves by itself but cannot hold in memory."""
+    v = V(pid)
+    for k in list(_ready):                           # made earlier and never fetched
+        _ready.pop(k)[0].unlink(missing_ok=True)
+    fd, name = tempfile.mkstemp(prefix="archive-", suffix=".zip", dir=config.DATA)
+    os.close(fd)
+    try:
+        archive.export(v, Path(name))
+    except BaseException:
+        os.unlink(name)
+        raise
+    k = secrets.token_urlsafe(16)
+    _ready[k] = Path(name), v.persona["name"]
+    return {"key": k}
+
+
+@app.get("/api/archive/{key}")
+def fetch_archive(key: str):
+    if key not in _ready:
+        raise HTTPException(404, "这份导出已经取走了，请重新导出")
+    p, name = _ready.pop(key)
+    return FileResponse(p, filename=f"{name}-{date.today():%Y%m%d}.zip", background=BackgroundTask(os.unlink, p))
 
 
 # ---- memory
@@ -343,7 +375,7 @@ def get_glow(pid: str): return glow.of(fog._v(pid))
 def search(pid: str, q: str, k: int = 20, kind: str | None = None, person: str | None = None,
            start: float | None = None, end: float | None = None):
     hits, info = V(pid).search(q, max(1, min(k, 100)), kind, start, end, person)
-    return {"hits": hits, **info}
+    return {"hits": hits, "files": V(pid).files(q), **info}
 
 
 @app.get("/api/p/{pid}/chunk/{cid}")
@@ -393,7 +425,21 @@ def asset(v, sub: str, name: str):
     p = v.asset(sub, name)
     if not p or not p.is_file():
         raise HTTPException(404)
+    if p.suffix.lower() not in parsers.MEDIA:           # any file may be stored now, and a page among them must never open as one of ours
+        raise HTTPException(404)
     return FileResponse(p)
+
+
+@app.get("/api/p/{pid}/docs/{doc}/file")
+def original(pid: str, doc: int):
+    """The file exactly as it came, only ever as a download."""
+    v = V(pid)
+    r = v.db.execute("SELECT file,title FROM docs WHERE id=?", (doc,)).fetchone()
+    p = v.asset("files", r[0]) if r and r[0] else None
+    if not p or not p.is_file():
+        raise HTTPException(404, "这份资料没有存原件")
+    name = r[1] if Path(r[1]).suffix.lower() == p.suffix else r[1] + p.suffix
+    return FileResponse(p, filename=name, media_type="application/octet-stream")
 
 
 @app.get("/api/p/{pid}/thumb/{cid}")
@@ -415,13 +461,13 @@ def media_file(pid: str, doc: int):
 
 
 @app.get("/api/p/{pid}/docs")
-def docs(pid: str, source: str | None = None):
+def docs(pid: str, source: str | None = None, q: str = ""):
     """Leaves from conversations are one document each. In the whole list they are one line, `source=dialog` lists them."""
     db, one = V(pid).db, source == "dialog"
-    rows = [dict(r) for r in db.execute("SELECT id,title,kind,source,added,chunks,chars,coalesce(json_extract(meta,'$.tier'),'')='local' private,"
+    rows = [dict(r) for r in db.execute("SELECT id,title,kind,source,added,chunks,chars,file IS NOT NULL file,coalesce(json_extract(meta,'$.tier'),'')='local' private,"
                                         "(SELECT substr(text,1,120) FROM chunks WHERE ?1 AND doc_id=docs.id) text,(SELECT id FROM chunks WHERE ?1 AND doc_id=docs.id) chunk "
-                                        "FROM docs WHERE (source='dialog')=?1 ORDER BY id DESC LIMIT 1000", (one,))]
-    if one:
+                                        "FROM docs WHERE (source='dialog')=?1 AND instr(lower(title),lower(?2)) ORDER BY id DESC LIMIT 1000", (one, q.strip()))]
+    if one or q.strip():
         return rows
     said = db.execute("SELECT count(*) leaves,sum(chunks) chunks,sum(chars) chars,max(added) added FROM docs WHERE source='dialog'").fetchone()
     return ([dict(said) | {"id": 0, "title": "对话里长出的记忆", "kind": "said", "source": "dialog", "private": 0}] if said["leaves"] else []) + rows
@@ -459,7 +505,7 @@ def from_path(pid: str, b: PathIn):
     V(pid)
     js = ingest.queue_path(pid, b.path, b.private)
     if not js:
-        raise ValueError("这个文件夹里没有支持的文件")
+        raise ValueError("这个文件夹里没有文件")
     return [ingest.public(j) for j in js]
 
 
@@ -597,6 +643,7 @@ def ask(pid: str, b: Search):
     return sse(brain.ask(V(pid), b.text.strip(), b.web, b.kind or None, b.person or None))
 
 
+app.include_router(backup.router)
 app.include_router(fog.router)
 app.include_router(evolve.router)
 if config.WEB.exists():

@@ -1,5 +1,5 @@
 """Import queue: files, folders, inbox, voice, notes and local macOS sources."""
-import os, re, shutil, sqlite3, stat, tempfile, threading, time, traceback, uuid, zipfile
+import hashlib, json, os, re, shutil, sqlite3, stat, tempfile, threading, time, traceback, uuid, zipfile, zlib
 from pathlib import Path
 from queue import Queue
 from . import config, media, parsers, store
@@ -12,7 +12,7 @@ SKIP = {"node_modules", "__pycache__", "__MACOSX", ".git"}
 
 def job(pid, name, fn, **extra) -> dict:
     j = {"id": uuid.uuid4().hex[:10], "persona": pid, "name": name, "state": "queued", "step": "排队中", "progress": 0.0,
-         "chunks": 0, "error": "", "warnings": [], "created": time.time(), **extra}
+         "chunks": 0, "kept": 0, "error": "", "warnings": [], "created": time.time(), **extra}
     jobs[j["id"]] = j
     for old in [k for k, v in jobs.items() if v["state"] in ("done", "failed", "skipped")][:-400]:
         jobs.pop(old, None)
@@ -30,7 +30,7 @@ def _worker():
             fn(v, j)
             j["chunks"] = len(v.index) - before
             if j["state"] == "running":
-                j["state"], j["step"] = "done", f"完成，新增 {j['chunks']} 段记忆"
+                j["state"], j["step"] = "done", f"完成，新增 {j['chunks']} 段记忆" + (f"，另有 {j['kept']} 个文件只存了原件" if j["kept"] else "")
             if j["chunks"]:
                 v.save_index()
         except (parsers.Unsupported, KeyError) as e:
@@ -66,50 +66,89 @@ def _store_chunks(v, j, doc, chunks, total=None):
     return n + v.add_chunks(doc, buf)
 
 
-def import_file(v: store.Vault, j: dict, path: Path, name: str, private=False):
+class Unread(parsers.Unsupported):
+    """The original is safe, only reading it went wrong. Importing it again tries again."""
+
+
+def _original(v, path: Path, sha: str) -> str:
+    """Copy a file into the vault, whatever it is. Under its own name only once it is complete: a full disk leaves no half of it."""
     ext = path.suffix.lower()
-    if ext not in parsers.SUPPORTED:
-        parsers.parse(path)                         # raises a readable Unsupported
-    if ext == ".zip":
-        return import_zip(v, j, path, name, private)
-    import hashlib
-    h = hashlib.sha256()
+    name = sha[:24] + (ext if re.fullmatch(r"\.\w{1,16}", ext) else "")
+    dest = v.dir / "files" / name
+    if not dest.exists():
+        part = dest.with_name(name + ".part")
+        try:
+            shutil.copyfile(path, part)
+            part.replace(dest)
+        finally:
+            part.unlink(missing_ok=True)
+    return name
+
+
+def import_file(v: store.Vault, j: dict, path: Path, name: str, private=False, inner=False):
+    """Any file is kept as it is; then what can be read out of it becomes memories. `inner`: it came out of an archive, and one inside that stays closed."""
+    ext, why = path.suffix.lower(), ""
+    if ext == ".zip" and not inner:
+        try:
+            return import_zip(v, j, path, name, private)
+        except (parsers.Unsupported, zipfile.BadZipFile) as e:
+            why = str(e) if isinstance(e, parsers.Unsupported) else "压缩包打不开"
+    readable = ext in parsers.SUPPORTED - {".zip"}
     with path.open("rb") as f:
-        while b := f.read(1 << 20):
-            h.update(b)
-    sha, is_media = h.hexdigest(), ext in parsers.AUDIO | parsers.VIDEO | parsers.IMAGE
-    kind = "voice" if ext in parsers.AUDIO else "video" if ext in parsers.VIDEO else "image" if ext in parsers.IMAGE else "text"
-    if v.db.execute("SELECT 1 FROM docs WHERE sha=?", (sha,)).fetchone():
+        sha = hashlib.file_digest(f, "sha256").hexdigest()
+    old = v.db.execute("SELECT id,chunks,file,meta FROM docs WHERE sha=?", (sha,)).fetchone()
+    if old and old["file"] and (old["chunks"] or not readable):
         j["state"], j["step"] = "skipped", "内容完全相同，已跳过"
         return
-    parsed = None
-    if not is_media:
+    stored = _original(v, path, sha)
+    if old:                                            # it came before originals were kept, or could not be read the last time
+        doc, meta = old["id"], json.loads(old["meta"] or "{}") | ({"tier": "local"} if private else {})
+        with v.tx() as db:
+            db.execute("UPDATE docs SET file=?,meta=? WHERE id=?", (stored, json.dumps(meta, ensure_ascii=False), doc))
+        if old["chunks"]:
+            j["state"], j["step"] = "done", "这份资料早就导入过，这次补存了原件"
+            return
+    else:
+        doc = v.add_doc(sha=sha, title=name, kind="file", source=ext[1:] or "file", file=stored, meta={"tier": "local"} if private else None)
+    if readable:
+        try:
+            _read(v, j, doc, path, ext, sha)
+            return
+        except parsers.Unsupported as e:
+            why = str(e)
+            v.delete_doc(doc, keep=True)
+        except Exception as e:
+            traceback.print_exc()
+            v.delete_doc(doc, keep=True)
+            j["kept"] += 1
+            raise Unread(f"原件已保存，但读取内容时出错，再导入一次会重试：{e}"[:300]) from e
+    j["kept"] += 1
+    if why:
+        j["warnings"].append(f"{name}：{why}"[:200])
+    j["state"], j["step"] = "done", "原件已保存，可以下载和按文件名找到"
+
+
+def _read(v, j, doc, path, ext, sha):
+    if ext in parsers.MEDIA:
+        kind = "voice" if ext in parsers.AUDIO else "video" if ext in parsers.VIDEO else "image"
+        n = _media(v, j, doc, path, kind, sha)
+    else:
         j["step"] = "解析中"
-        parsed = parsers.parse(path)                # parse before writing: a bad file leaves nothing behind
+        parsed = parsers.parse(path)
         kind = "chat" if parsed.messages else parsed.items[0]["kind"]
-    stored = None
-    if is_media:
-        stored = sha[:24] + ext
-        shutil.copyfile(path, v.dir / "files" / stored)
-    doc = v.add_doc(sha=sha, title=name, kind=kind, source=ext[1:], file=stored, meta={"tier": "local"} if private else None)
-    try:
-        if parsed:
-            for i in range(0, len(parsed.messages), 20000):
-                v.add_messages(doc, parsed.messages[i:i + 20000])
-            def gen():
-                yield from parsers.chat_chunks(parsed.messages)
-                for it in parsed.items:
-                    for t in parsers.split(it["text"]):
-                        yield it | {"text": t}
-            chars = sum(len(m[3]) for m in parsed.messages) + sum(len(i["text"]) for i in parsed.items)
-            n = _store_chunks(v, j, doc, gen(), max(1, chars // 300))
-        else:
-            n = _media(v, j, doc, path, kind, sha)
-        if not n:
-            raise parsers.Unsupported({"voice": "没有识别到人声", "video": "没有识别到人声或画面内容"}.get(kind, "没有识别到可用内容"))
-    except BaseException:
-        v.delete_doc(doc)
-        raise
+        for i in range(0, len(parsed.messages), 20000):
+            v.add_messages(doc, parsed.messages[i:i + 20000])
+        def gen():
+            yield from parsers.chat_chunks(parsed.messages)
+            for it in parsed.items:
+                for t in parsers.split(it["text"]):
+                    yield it | {"text": t}
+        chars = sum(len(m[3]) for m in parsed.messages) + sum(len(i["text"]) for i in parsed.items)
+        n = _store_chunks(v, j, doc, gen(), max(1, chars // 300))
+    if not n:
+        raise parsers.Unsupported({"voice": "没有识别到人声", "video": "没有识别到人声或画面内容"}.get(kind, "没有识别到可用内容"))
+    with v.tx() as db:
+        db.execute("UPDATE docs SET kind=? WHERE id=?", (kind, doc))
 
 
 def _media(v, j, doc, path, kind, sha):
@@ -143,34 +182,36 @@ def _media(v, j, doc, path, kind, sha):
 
 def import_zip(v, j, path, name, private=False):
     tmp = Path(tempfile.mkdtemp(prefix="jarvis-zip-"))
-    failed = done = 0
+    lost = 0
     try:
         with zipfile.ZipFile(path) as z:
             infos = [i for i in z.infolist() if not i.is_dir() and not stat.S_ISLNK(i.external_attr >> 16)
-                     and Path(i.filename).suffix.lower() in parsers.SUPPORTED - {".zip"}
                      and not any(p in SKIP or p.startswith(".") for p in Path(i.filename).parts)]
             if sum(i.file_size for i in infos) > min(MAX_ZIP, shutil.disk_usage(tmp).free // 2):
                 raise parsers.Unsupported("压缩包解开后太大，请分批导入")
             if not infos:
-                raise parsers.Unsupported("压缩包里没有支持的文件")
+                raise parsers.Unsupported("压缩包里没有文件")
             for k, i in enumerate(infos):
                 fname = Path(i.filename).name
                 dest = tmp / f"{k}" / re.sub(r"[^\w.\-()（） ]", "_", fname)[-120:]   # own name: no path traversal
                 dest.parent.mkdir()
-                with z.open(i) as src, dest.open("wb") as out:
-                    shutil.copyfileobj(src, out)
                 try:
-                    import_file(v, j, dest, fname, private); done += j["state"] != "skipped"
-                except Exception as e:
-                    failed += 1
+                    with z.open(i) as src, dest.open("wb") as out:
+                        shutil.copyfileobj(src, out)
+                except (RuntimeError, NotImplementedError, zipfile.BadZipFile, zlib.error, EOFError):      # a password, an unknown method, damage
+                    lost += 1
+                    continue
+                try:
+                    import_file(v, j, dest, fname, private, inner=True)
+                except Unread as e:
                     if len(j["warnings"]) < 30:
                         j["warnings"].append(f"{fname}：{e}"[:200])
                 j["state"] = "running"
                 j["progress"] = (k + 1) / len(infos)
                 j["name"] = f"{name}（{k + 1}/{len(infos)}）"
                 shutil.rmtree(dest.parent, ignore_errors=True)
-        if failed and not done:
-            raise parsers.Unsupported("压缩包里的文件都没有导入成功：" + j["warnings"][0])
+        if lost:                                       # what could not be taken out is still in there, so the archive itself stays
+            raise parsers.Unsupported(f"有 {lost} 个文件解不开（有密码或已损坏），整个压缩包原样保存")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -187,7 +228,7 @@ def queue_path(pid, raw: str, private=False) -> list[dict]:
         raise ValueError("不能导入 JARVIS 自己的数据目录")
     files = [p] if p.is_file() else sorted(
         Path(d) / f for d, ds, fs in os.walk(p) if not ds.__setitem__(slice(None), [x for x in ds if x not in SKIP and not x.startswith(".")])
-        for f in fs if Path(f).suffix.lower() in parsers.SUPPORTED and not f.startswith("."))
+        for f in fs if not f.startswith(".") and (Path(d) / f).is_file())
     return [job(pid, f.name, lambda v, j, f=f: import_file(v, j, f, f.name, private)) for f in files]
 
 

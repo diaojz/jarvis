@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, doc_id INT REFERENCE
   conv TEXT, sender TEXT, ts REAL, text TEXT);
 CREATE INDEX IF NOT EXISTS m_doc ON messages(doc_id); CREATE INDEX IF NOT EXISTS m_sender ON messages(sender);
 CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(body, content='', contentless_delete=1);
-CREATE TABLE IF NOT EXISTS dialog(id INTEGER PRIMARY KEY, role TEXT, mode TEXT, text TEXT, sources TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS dialog(id INTEGER PRIMARY KEY, role TEXT, mode TEXT, text TEXT, sources TEXT, ts REAL, private INT DEFAULT 0);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS bonds(id INTEGER PRIMARY KEY, a INT NOT NULL REFERENCES chunks(id) ON DELETE CASCADE, b INT NOT NULL REFERENCES chunks(id) ON DELETE CASCADE,
   kind TEXT NOT NULL, why TEXT NOT NULL, src TEXT NOT NULL, ts REAL NOT NULL, private INT NOT NULL DEFAULT 0, n INT NOT NULL DEFAULT 1, UNIQUE(a,b,kind,private));
@@ -172,14 +172,20 @@ class Vault:
         p = (base / name).resolve()
         return p if p.parent == base else None
 
-    def delete_doc(self, doc_id: int):
+    def delete_doc(self, doc_id: int, keep=False):
+        """`keep`: only what was read out of it goes, the document and its original stay."""
         with self.tx() as db:
             row = db.execute("SELECT file FROM docs WHERE id=?", (doc_id,)).fetchone()
             if not row:
                 return False
             rows = db.execute("SELECT id, thumb FROM chunks WHERE doc_id=?", (doc_id,)).fetchall()
             db.executemany("DELETE FROM fts WHERE rowid=?", [(r[0],) for r in rows])
-            db.execute("DELETE FROM docs WHERE id=?", (doc_id,))
+            if keep:
+                db.execute("DELETE FROM chunks WHERE doc_id=?", (doc_id,))
+                db.execute("DELETE FROM messages WHERE doc_id=?", (doc_id,))
+                db.execute("UPDATE docs SET kind='file',chunks=0,chars=0 WHERE id=?", (doc_id,))
+            else:
+                db.execute("DELETE FROM docs WHERE id=?", (doc_id,))
             for r in rows:
                 self.index.remove(r[0])
             shared = row[0] and db.execute("SELECT 1 FROM docs WHERE file=?", (row[0],)).fetchone()
@@ -192,6 +198,15 @@ class Vault:
         return True
 
     # ---- read
+    def files(self, text: str, n=20) -> list[dict]:
+        """Originals by their name. Many have no words inside, so no search through memories would ever find them."""
+        words = text.split()[:8]
+        if not words:
+            return []
+        return [dict(r) for r in self.db.execute(
+            "SELECT id,title,kind,added,chunks,coalesce(json_extract(meta,'$.tier'),'')='local' private FROM docs WHERE file IS NOT NULL"
+            + " AND instr(lower(title),lower(?))" * len(words) + " ORDER BY id DESC LIMIT ?", (*words, n))]
+
     def private_docs(self) -> set[int]:
         """Documents that only a model on this machine may read."""
         return {r[0] for r in self.db.execute("SELECT id FROM docs WHERE json_extract(meta,'$.tier')='local'")}

@@ -10,7 +10,8 @@ VIDEO = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".3gp", ".flv"}
 IMAGE = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif", ".bmp", ".tiff"}
 TEXT = {".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".js", ".html", ".htm", ".pdf", ".docx", ".xlsx",
         ".eml", ".mbox", ".vcf", ".ics", ".srt", ".vtt", ".rtf", ".log"}
-SUPPORTED = AUDIO | VIDEO | IMAGE | TEXT | {".zip"}
+MEDIA = AUDIO | VIDEO | IMAGE
+SUPPORTED = MEDIA | TEXT | {".zip"}
 
 
 class Unsupported(ValueError):
