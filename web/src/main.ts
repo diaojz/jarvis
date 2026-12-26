@@ -374,6 +374,7 @@ function renderDrawer(k: string) {
   const my = ++panelTurn, [name, fn] = PANELS[k]
   drawer.hidden = false; drawerTitle.textContent = name; drawerBody.replaceChildren(); drawerBody.scrollTop = 0
   nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k)))
+  nav.querySelector(`[data-k=${k}]`)?.scrollIntoView({ block: 'nearest', inline: 'center' })     // on a phone the row is wider than the screen
   const box = h('div', { class: 'panel' })
   drawerBody.append(box)
   Promise.resolve(fn(ctx, box, () => my === panelTurn, panelArg)).catch(oops)
@@ -381,7 +382,9 @@ function renderDrawer(k: string) {
 }
 function closeDrawer() {
   sky.highlight(null)
+  const from = drawer.contains(document.activeElement) ? nav.querySelector<HTMLElement>('[aria-pressed=true]') : null
   panelTurn++; drawer.hidden = true
+  from?.focus({ preventScroll: true })             // back to where it was opened, or the keyboard starts over from the top
   document.documentElement.style.setProperty('--hue', String(ctx.persona?.hue ?? 190))
   nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'))
 }

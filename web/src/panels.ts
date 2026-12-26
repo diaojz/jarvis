@@ -218,7 +218,7 @@ function marked(c: Ctx, text: string, hits: Memory[], web: Source[]): Node[] {
 /** Typing lists matching memories at once. Enter asks the model, which reads them and searches the web too. */
 const search: Panel = async (c, box, alive, arg) => {
   const demo = import.meta.env.MODE === 'demo'
-  const q = h('input', { type: 'search', maxlength: 1000, placeholder: '问一个问题，或输入人、地点、时间', 'aria-label': 'AI 搜索' })
+  const q = h('input', { type: 'search', maxlength: 1000, placeholder: '问问题，或搜人和事', 'aria-label': 'AI 搜索' })
   const go = h('button', { type: 'submit' }, 'AI 搜索')
   const net = h('input', { type: 'checkbox' })
   net.checked = !demo && localStorage.getItem('search-web') !== '0'; net.disabled = demo
@@ -323,7 +323,7 @@ const portrait: Panel = async (c, box, alive) => {
     box.replaceChildren(
       busy ? h('div', { class: 'job running' }, h('span', { class: 'name' }, '正在生成画像'), h('span', { class: 'step' }, s!.step), h('progress', { max: 1, value: s!.progress })) : '',
       s?.state === 'failed' ? h('p', { class: 'warn' }, '生成失败：' + s.error) : '',
-      p ? h('p', { class: 'summary' }, p.summary) : empty(c.stats.chunks ? `让模型通读一批代表性的记忆，归纳出你是怎样的人。每条结论都附原文依据。${c.sys.llm.local ? '全程在这台电脑上处理。' : '这些记忆片段会发送给你设置的云端模型服务。'}` : '先导入一些资料，才能生成画像。'))
+      p ? h('p', { class: 'summary' }, p.summary) : empty(c.stats.chunks ? `让模型通读一批代表性的记忆，归纳出你是怎样的人。每条结论都附原文依据。${c.sys.llm.local ? '全程在这台电脑上处理。' : '这些记忆片段会发送给你设置的云端模型服务。'}` : '先导入一些资料，才能生成画像。', ...c.stats.chunks ? [] : [h('button', { type: 'button', onclick: () => c.show('feed') }, '导入资料')]))
     if (p) {
       for (const [k, name] of GROUPS) {
         const xs = p[k] as Claim[]
@@ -333,7 +333,7 @@ const portrait: Panel = async (c, box, alive) => {
       if (p.speaking_style) box.append(h('h3', {}, '说话风格'), h('p', {}, p.speaking_style))
       box.append(h('p', { class: 'hint' }, `读了 ${num(p.total)} 段中的 ${num(p.read)} 段，${clock(p.updated)} 更新`))
     }
-    box.append(h('div', { class: 'row' }, go))
+    if (c.stats.chunks) box.append(h('div', { class: 'row' }, go))
     if (busy) setTimeout(() => { if (alive()) draw().catch(e => toast(e.message, true)) }, 1500)
   }
   await draw()

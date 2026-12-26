@@ -118,7 +118,7 @@ code { font: 12px ui-monospace, monospace; overflow-wrap: anywhere; user-select:
 .who { display: block; padding: 0; background: none; border: 0; color: var(--text); font-size: 24px; font-weight: 600; line-height: 1.3; }
 .who:hover { background: none; color: var(--accent); }
 .facts { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
-.llm { padding: 0; background: none; border: 0; color: var(--dim); font-size: 13px; }
+.llm { padding: 4px 0; background: none; border: 0; color: var(--dim); font-size: 13px; }
 .llm:hover { background: none; color: var(--text); }
 .llm.bad { color: var(--bad); }
 .find { display: flex; align-items: center; gap: 28px; padding: 8px 10px 8px 14px; background: var(--panel); color: var(--dim); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; white-space: nowrap; }
@@ -349,7 +349,7 @@ dialog.holo::before { content: ''; position: absolute; left: 0; right: 0; top: 0
   .top > div:first-child { flex: 1 1 100%; }
   .top .llm { display: none; }
   .facts { font-size: 12px; max-width: 230px; }
-  nav { flex-direction: row; left: 12px; right: 12px; top: 116px; transform: none; overflow-x: auto; background: hsl(var(--hue) 28% 5% / .72); border-radius: 8px; }
+  nav { flex-direction: row; left: 12px; right: 12px; top: 116px; transform: none; overflow-x: auto; background: hsl(var(--hue) 28% 5% / .72); border-radius: 8px; padding-right: 36px; mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }   /* fades where there is more to the right */
   nav button { padding: 6px 12px; border-left: 0; border-bottom: 2px solid transparent; }
   .talk { left: 14px; right: 14px; bottom: max(16px, env(safe-area-inset-bottom)); top: 46%; width: auto; transform: none; }
   .talk-tab { right: 14px; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); transform: none; background: hsl(var(--hue) 28% 5% / .72); }
