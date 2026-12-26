@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
-from . import atlas, brain, config, demo, embed, fog, glow, grow, handoff, ingest, media, mock, pack, store, tts
+from . import atlas, brain, config, demo, embed, evolve, fog, glow, grow, handoff, ingest, media, mock, pack, store, tts
 
 LOCAL = {"127.0.0.1", "localhost", "[::1]"}
 
@@ -42,6 +42,7 @@ async def life(_):
     config.save({})
     ingest.start()
     grow.start()
+    evolve.start()
     threading.Thread(target=warm, daemon=True).start()
     yield
 
@@ -84,7 +85,12 @@ async def guard(req: Request, call):
                 ok = False
         if not ok:
             return Response("需要登录", status_code=401, headers={"WWW-Authenticate": 'Basic realm="JARVIS", charset="UTF-8"'})
+    busy = req.method != "GET" and req.url.path.startswith("/api/")
+    if busy:                                        # talking, listening, reading aloud, importing: evolve.py waits for a pause
+        evolve.stir()
     r = await call(req)
+    if busy:
+        evolve.stir()
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "no-referrer"
@@ -164,6 +170,8 @@ class Settings(BaseModel):
     speech_rate: int | None = Field(None, ge=80, le=400)
     caption_media: bool | None = None
     grow: bool | None = None
+    evolve: bool | None = None
+    evolve_cap: int | None = Field(None, ge=1, le=6)
     active: str | None = None
 
 
@@ -289,7 +297,7 @@ def drop_persona(pid: str, confirm: str):
     if confirm != V(pid).persona["name"]:
         raise HTTPException(400, "名字不一致，没有删除")
     if any(j["persona"] == pid and j["state"] in ("running", "queued") for j in ingest.jobs.values()) or \
-            brain.distilling.get(pid, {}).get("state") == "running":
+            brain.distilling.get(pid, {}).get("state") == "running" or evolve.running(pid):
         raise HTTPException(409, "还有任务在处理，等它结束再删除")
     store.destroy(pid)
     return {"ok": True}
@@ -590,6 +598,7 @@ def ask(pid: str, b: Search):
 
 
 app.include_router(fog.router)
+app.include_router(evolve.router)
 if config.WEB.exists():
     app.mount("/", StaticFiles(directory=config.WEB, html=True))
 

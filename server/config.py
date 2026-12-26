@@ -35,6 +35,8 @@ DEFAULTS = {
     "whisper": "mlx-community/whisper-large-v3-turbo",
     "caption_media": True,
     "grow": True,                               # what somebody says in a conversation grows into the tree (grow.py)
+    "evolve": False,                            # rereads new memories while nobody needs it (evolve.py). Costs money, so it is asked for
+    "evolve_cap": 6,                            # and never more than this: calls to a model it may make in one day, for everybody together
     "active": "",
 }
 _lock = threading.Lock()

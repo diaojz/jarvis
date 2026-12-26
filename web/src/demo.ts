@@ -95,6 +95,7 @@ export async function handle(method: string, path: string, body?: unknown, signa
     if (at === '/atlas') return json(d.atlas)
     if (at === '/glow') return json(glow(d.atlas))
     if (at === '/interview') return json(d.interview)
+    if (at === '/evolve') return json({ on: false, used: 0, cap: 6, insights: [], seals: [], score: { n: 0, hits: 0, need: 10, rate: null } })
     if (at === '/portrait') return json({ portrait: null, status: null })
     if (at === '/dialog') return json(dialogs[mode])
     if (['/jobs', '/docs', '/connectors', '/voices'].includes(at)) return json([])

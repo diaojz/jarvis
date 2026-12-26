@@ -1,9 +1,11 @@
 import { forget } from './face'
 import type { Quality } from './pace'
 import { del, events, get, patch, post, raw, DEMO, KIND } from './api'
-import type { Claim, Distill, Doc, Interview, Job, Memory, Persona, Person, Portrait, Settings, Stats, System } from './api'
+import type { Claim, Distill, Doc, Evolve, Interview, Job, Memory, Persona, Person, Portrait, Settings, Stats, System } from './api'
 import { act, clock, day, h, modal, num, size, toast } from './dom'
+import { found } from './evolve'
 import { pieces } from './find'
+import { spent } from './score'
 import type { Stage } from './stage'
 import { record } from './voice'
 import type { Recording } from './voice'
@@ -409,6 +411,10 @@ const settings: Panel = async (c, box, alive) => {
   speech.addEventListener('change', syncSpeech); speaker.addEventListener('change', syncSpeech); syncSpeech()
   const caption = h('input', { type: 'checkbox', checked: s.caption_media })
   const learn = h('input', { type: 'checkbox', checked: s.grow, onchange: () => { void save({ grow: learn.checked }).then(() => toast(learn.checked ? '以后你在对话里说的话会长成叶子' : '不再从对话里记'), e => { learn.checked = !learn.checked; toast(e.message, true) }) } })
+  const used = h('p', { class: 'hint' }), count = () => get<Evolve>(`/p/${c.pid}/evolve`).then(e => { used.textContent = spent(e) + '。' }, () => {})
+  const muse = h('input', { type: 'checkbox', checked: s.evolve, onchange: () => { void save({ evolve: muse.checked }).then(() => { toast(muse.checked ? '你不用它的时候，它会自己整理' : '不再自己整理'); void count() }, e => { muse.checked = !muse.checked; toast(e.message, true) }) } })
+  const cap = h('select', { onchange: () => { void save({ evolve_cap: +cap.value }).then(count, e => { cap.value = String(c.sys.settings.evolve_cap); toast(e.message, true) }) } }, [1, 2, 3, 4, 5, 6].map(n => h('option', { value: n, selected: n === s.evolve_cap }, `${n} 次`)))
+  void count()
   const save = async (b: Partial<Omit<Settings, 'api_key' | 'speech_key'>> & { api_key?: string; speech_key?: string }) => { c.sys.settings = await patch<Settings>('/settings', b) }
 
   box.append(
@@ -429,6 +435,8 @@ const settings: Panel = async (c, box, alive) => {
     }) }, '保存并测试')),
     h('h3', {}, '对话'), h('label', { class: 'check' }, learn, '把我在对话里说的话长成记忆'),
     h('p', { class: 'hint' }, '只收你自己的原话，不收 JARVIS、2030 和分身说的，每一片都能撤回。私密对话只交给本机模型。'),
+    h('h3', {}, '自我进化'), h('label', { class: 'check' }, muse, '我不用的时候，让它重读新记忆'), field('每天最多调用模型', cap),
+    h('p', { class: 'hint' }, '用云端模型时会花钱。它找到的只是推断，放在「发现」里等你判断，你认可的才会影响回答。只留本机的记忆只交给本机模型。'), used,
     h('h3', {}, '语音'), field('服务', speech), geminiBox, relayBox, ownBox,
     h('label', { class: 'check' }, caption, '导入照片和视频时，用本机模型描述画面'),
     h('div', { class: 'row end' }, h('button', { type: 'button', onclick: act(async () => {
@@ -465,5 +473,5 @@ const settings: Panel = async (c, box, alive) => {
 
 export const PANELS: Record<string, [string, Panel]> = {
   feed: ['导入', feed], timeline: ['时间线', timeline], search: ['AI 搜索', search], people: ['关系', people],
-  portrait: ['画像', portrait], interview: ['访谈', interview], settings: ['设置', settings],
+  portrait: ['画像', portrait], interview: ['访谈', interview], evolve: ['发现', found], settings: ['设置', settings],
 }

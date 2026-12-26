@@ -357,3 +357,12 @@ dialog.holo::before { content: ''; position: absolute; left: 0; right: 0; top: 0
 }
 @media (pointer: coarse) { .talk button:not(.cite), .talk-tab { min-height: 38px; min-width: 44px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+.findings { display: flex; flex-direction: column; }
+.finding { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.finding p { margin: 0; }
+.finding small, .finding .was { color: var(--dim); }
+.finding .guess { font-size: 16px; line-height: 1.6; }
+.finding.no .guess { color: var(--dim); text-decoration: line-through; }
+.finding .proof { display: block; width: 100%; text-align: left; white-space: normal; padding: 8px 10px; line-height: 1.5; font-weight: 400; }
+.finding .proof small { display: block; }

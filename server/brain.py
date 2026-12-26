@@ -235,6 +235,10 @@ def prompt(v, mode, text, hits, history, voice=False, private=False):
         sys += f"\n自我介绍：{p['bio']}"
     if pt := portrait_text(v):
         sys += f"\n\n<画像>\n{pt}\n</画像>"
+    if mode == "jarvis":                            # not for the twin: whoever talks to it may be somebody else
+        from . import evolve                        # it asks the model through this module
+        if guesses := evolve.agreed_text(v, private):
+            sys += f"\n\n<使用者认可过的推断>\n这些是推断，不是记忆：帮你理解这个人，不标编号，不当成发生过的事转述；和记忆片段冲突时以片段为准。\n{guesses}\n</使用者认可过的推断>"
     if o := overview(v, private):
         sys += f"\n\n<记忆库概览>\n问一共多少、最早最近、和谁聊得最多，就按这里的数字直接答；问的是客户、同事或家人里的哪个，结合片段认出身份，取其中最多的。\n{o}\n</记忆库概览>"
     if private:                                     # the small model likes to round a story off
