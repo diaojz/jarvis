@@ -1,12 +1,14 @@
+import { hash } from './spring.ts'
+
 /** The figure of 守汐 as plain mathematics: how far a place is from its skin. Nothing is downloaded, the browser grows it in a moment.
- *  Units of the model: the head is about 1.3 wide around the origin, looking at +z; the lowest leaf hangs at `TIP`. */
+ *  Units of the model: the head is about 1.1 wide around the origin, looking at +z; the hem of the gown lies at `HEM`. */
 export type Field = (x: number, y: number, z: number) => number
 export interface Skin { pos: Float32Array; normal: Float32Array; /** 1 in the open, less where the light does not get to. */ open: Float32Array; index: Uint32Array }
-/** Flat leaves floating above each other. `at` is the middle of the leaf a point belongs to, `leaf` = [turn 0..1 from the body to the end, 0 in the middle..1 on the rim, limb: 0 tail, -1 / 1 arms]. */
-export interface Leaves { pos: Float32Array; at: Float32Array; leaf: Float32Array; index: Uint32Array; count: number }
+/** Strands of light. `root` = where it starts and how long it is, `flow` = [direction x, direction z, how far it swings out, a number of its own]. */
+export interface Strands { root: Float32Array; flow: Float32Array; count: number }
 
-/** Below these heights the body is no longer one piece. */
-export const HIP = -6.9, ELBOW = -4.7, TIP = -13.3
+/** Below these heights the body is no longer skin but light. */
+export const HIP = -7.2, HAND = -7.7, HEM = -14.0
 const { hypot, max, min, sqrt, abs } = Math
 const melt = (a: number, b: number, k: number) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k / 4 }
 const carve = (a: number, b: number, k: number) => -melt(-a, b, k)
@@ -23,29 +25,33 @@ const limb = (x: number, y: number, z: number, a: P, b: P) => {
 }
 const chain = (x: number, y: number, z: number, c: P[], k: number) => { let d = limb(x, y, z, c[0], c[1]); for (let i = 1; i + 1 < c.length; i++) d = melt(d, limb(x, y, z, c[i], c[i + 1]), k); return d }
 
-const ARM: P[] = [[1.48, -2.50, -0.16, 0.31], [1.88, -3.4, -0.28, 0.29], [2.36, -4.8, -0.26, 0.25], [2.70, -6.2, 0.16, 0.24], [2.86, -7.3, 0.62, 0.19], [2.84, -8.6, 1.02, 0.04]]
-export const TAIL: P[] = [[0, -6.1, -0.02, 0.90], [0, -7.8, 0.14, 0.88], [0, -10.0, 0.20, 0.60], [0, -12, -0.06, 0.30], [0, TIP, -0.5, 0.04]]
+const ARM: P[] = [[1.20, -2.44, -0.14, 0.25], [1.48, -3.5, -0.28, 0.215], [1.80, -4.8, -0.24, 0.175], [2.06, -6.0, 0.14, 0.15], [2.22, -6.9, 0.48, 0.105], [2.30, -7.8, 0.78, 0.03]]
 
-/** A calm face without a mouth: brow, bridge of the nose and the hollows in which the light of the eyes lies. */
+/** A calm human face: brow, nose, closed lips, chin, and the hollows in which the light of the eyes lies. */
 export const head: Field = (x, y, z) => {
   x = abs(x)
-  let d = melt(egg(x, y - 0.20, z + 0.12, 0.55, 0.64, 0.70), egg(x, y + 0.27, z - 0.10, 0.455, 0.60, 0.47), 0.4)
-  // One long, shallow line from the brow to the chin instead of a nose and a mouth.
-  d = melt(d, limb(x, y, z, [0, 0.34, 0.50, 0.03], [0, -0.12, 0.575, 0.03]), 0.22)
-  d = melt(d, limb(x, y, z, [0, -0.12, 0.575, 0.03], [0, -0.74, 0.42, 0.03]), 0.22)
-  return carve(d, egg(x - 0.225, y - 0.0, z - 0.76, 0.21, 0.12, 0.19), 0.26)
+  let d = melt(egg(x, y - 0.20, z + 0.12, 0.55, 0.64, 0.70), egg(x, y + 0.27, z - 0.10, 0.405, 0.58, 0.45), 0.36)
+  d = melt(d, egg(x - 0.29, y + 0.17, z - 0.30, 0.13, 0.10, 0.15), 0.20)                           // cheekbone
+  d = melt(d, limb(x, y, z, [0.05, 0.135, 0.545, 0.035], [0.33, 0.150, 0.41, 0.035]), 0.14)         // brow
+  d = melt(d, egg(x, y + 0.52, z - 0.42, 0.16, 0.13, 0.115), 0.12)                                  // where the lips lie
+  d = melt(d, egg(x, y + 0.775, z - 0.36, 0.13, 0.095, 0.10), 0.14)                                 // chin
+  d = carve(d, egg(x - 0.215, y - 0.005, z - 0.72, 0.145, 0.085, 0.25), 0.14)
+  d = melt(d, egg(x - 0.205, y + 0.005, z - 0.385, 0.120, 0.085, 0.115), 0.035)                     // lids
+  d = melt(d, limb(x, y, z, [0, 0.10, 0.545, 0.034], [0, -0.265, 0.655, 0.046]), 0.085)             // nose
+  d = melt(d, egg(x - 0.055, y + 0.300, z - 0.580, 0.042, 0.036, 0.055), 0.05)
+  const lips = min(limb(x, y, z, [0.018, -0.497, 0.540, 0.026], [0.108, -0.522, 0.480, 0.010]), limb(x, y, z, [0, -0.560, 0.532, 0.032], [0.090, -0.530, 0.487, 0.010]))
+  return melt(d, lips, 0.030)
 }
 const arm: Field = (x, y, z) => chain(abs(x), y, z, ARM, 0.3)
-const tail: Field = (x, y, z) => chain(x, y, z * 1.22, TAIL, 0.5) * 0.86
 export const body: Field = (x, y, z) => {
   const s = abs(x)
-  let d = limb(s, y, z, [0, -1.16, -0.10, 0.23], [0, -2.0, -0.18, 0.30])
-  d = melt(d, limb(s, y, z, [0.1, -2.0, -0.24, 0.26], [1.46, -2.42, -0.16, 0.34]), 0.75)
-  d = melt(d, egg(s, y + 3.3, z + 0.08, 1.20, 1.55, 0.70), 0.7)
-  d = melt(d, egg(s, y + 2.95, z - 0.26, 0.95, 0.62, 0.42), 0.6)
-  d = melt(d, egg(s, y + 5.1, z - 0.0, 0.68, 1.4, 0.48), 0.8)
-  d = melt(d, tail(x, y, z), 0.9)
-  return melt(d, arm(x, y, z), 0.5)
+  let d = limb(s, y, z, [0, -0.66, -0.12, 0.235], [0, -1.95, -0.20, 0.265])
+  d = melt(d, limb(s, y, z, [0.1, -2.02, -0.22, 0.22], [1.18, -2.38, -0.14, 0.27]), 0.62)
+  d = melt(d, egg(s, y + 3.2, z + 0.06, 0.98, 1.42, 0.60), 0.6)
+  d = melt(d, egg(s - 0.36, y + 3.05, z - 0.26, 0.42, 0.46, 0.34), 0.5)
+  d = melt(d, egg(s, y + 4.9, z + 0.02, 0.58, 1.3, 0.42), 0.7)
+  d = melt(d, egg(s, y + 6.6, z + 0.02, 0.86, 1.25, 0.60), 0.8)
+  return melt(d, arm(x, y, z), 0.4)
 }
 
 /** Surface nets: one point in every cell the skin passes through. Whole blocks far from it are skipped. */
@@ -92,36 +98,52 @@ export function skin(f: Field, lo: [number, number, number], hi: [number, number
   return { pos: out, normal, open, index: new Uint32Array(index) }
 }
 
-const SIDES = 56
-/** The rim of a leaf from the middle of its upper face over the edge to the middle of the lower: [share of the radius, share of the thickness]. */
-const RIM = [[0, 0.5], [0.45, 0.5], [0.82, 0.47], [0.94, 0.36], [1, 0.1], [1, -0.1], [0.94, -0.36], [0.82, -0.47], [0.45, -0.5], [0, -0.5]]
-/** The lower body and the forearms: cut into leaves which lie close together at first, then further and further apart. */
-export function leaves(): Leaves {
-  const pos: number[] = [], mid: number[] = [], leaf: number[] = [], index: number[] = []
-  let count = 0
-  const cut = (path: P[], f: Field, from: number, to: number, first: number, last: number, side: number) => {
-    const ys: [number, number][] = []
-    for (let y = from; y > to;) { const t = (from - y) / (from - to), step = first + (last - first) * t * t; if (y - step / 2 > path[path.length - 1][1]) ys.push([y - step / 2, step * (0.86 - 0.62 * Math.sqrt(t))]); y -= step }
-    ys.forEach(([y, thick], n) => {
-      const s = max(0, path.findIndex((p, i) => i + 1 < path.length && y <= p[1] && y >= path[i + 1][1])), a = path[s], b = path[s + 1], t = max(0, min(1, (a[1] - y) / (a[1] - b[1])))
-      const cx = a[0] + (b[0] - a[0]) * t, cz = (a[2] + (b[2] - a[2]) * t) / (side ? 1 : 1.22), base = pos.length / 3, turn = n / max(1, ys.length - 1), m = side || 1
-      const far = Array.from({ length: SIDES }, (_, i) => {
-        const w = i / SIDES * Math.PI * 2, c = Math.cos(w), d = Math.sin(w); let lo = 0, hi = 2.4
-        for (let q = 0; q < 18; q++) { const r = (lo + hi) / 2; if (f(cx + c * r, y, cz + d * r) < 0) lo = r; else hi = r }
-        return max(lo, 0.03)
-      })
-      for (const [r, h] of RIM) for (let i = 0; i < SIDES; i++) {
-        const w = i / SIDES * Math.PI * 2
-        pos.push(m * (cx + Math.cos(w) * far[i] * r), y + h * thick, cz + Math.sin(w) * far[i] * r); mid.push(m * cx, y, cz); leaf.push(turn, r, side)
-      }
-      for (let q = 0; q + 1 < RIM.length; q++) for (let i = 0; i < SIDES; i++) {
-        const a = base + q * SIDES + i, b = base + q * SIDES + (i + 1) % SIDES, c = a + SIDES, d = b + SIDES
-        if (m > 0) index.push(a, b, d, a, d, c); else index.push(a, d, b, a, c, d)
-      }
-      count++
-    })
+const TAU = Math.PI * 2
+/** The scalp the hair lies on: middle and half sizes. */
+export const SCALP = { at: [0, 0.20, -0.12], size: [0.575, 0.675, 0.725] } as const
+/** From where on, seen from the middle of the head, hair grows: high above the forehead, low at the back. `az`: 0 is the front. */
+export const hairline = (az: number) => 0.76 - 1.20 * Math.pow((1 - Math.cos(az)) / 2, 0.62)
+/** Hair. `root` = [azimuth, height, azimuth where it leaves the head, length], `flow` = [height where it leaves, how loose, lock, a number of its own]. */
+export function hair(n: number): Strands {
+  const root = new Float32Array(n * 4), flow = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    const lock = Math.floor(hash(i + 0.17) * 46), side = lock % 2 ? 1 : -1, k = hash(lock + 0.61)
+    // Hair falls in locks. From the parting it goes to its own side, and none of it ever crosses the face.
+    const az = side * (0.05 + (Math.PI - 0.05) * min(1, max(0, k + (hash(i + 0.29) - 0.5) * 0.20))), low = hairline(az), el = low + (1.50 - low) * hash(i + 0.43) ** 1.25
+    const end = side * (1.62 + 1.40 * min(1, max(0, 0.75 * hash(lock + 0.83) * k ** 0.4 + 0.25 * hash(i + 0.91))))
+    root.set([az, el, abs(end) < abs(az) ? az : end, 0.62 + 0.38 * hash(lock + 0.37) + 0.16 * hash(i + 0.71)], i * 4)
+    flow.set([-0.10 - 0.35 * hash(i + 0.53), hash(i + 0.67) ** 2, lock / 46, hash(i + 0.79)], i * 4)
   }
-  cut(TAIL, tail, HIP, TIP, 0.2, 0.62, 0)
-  for (const s of [-1, 1]) cut(ARM, arm, ELBOW, ARM[ARM.length - 1][1], 0.2, 0.42, s)
-  return { pos: new Float32Array(pos), at: new Float32Array(mid), leaf: new Float32Array(leaf), index: new Uint32Array(index), count }
+  return { root, flow, count: n }
+}
+/** A cape: it starts along the ridge of the shoulders and falls over them to all sides. `flow` = [direction x, direction z, how far out, a number of its own]. */
+export function cape(n: number): Strands {
+  const root = new Float32Array(n * 4), flow = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    const x = (hash(i + 0.13) * 2 - 1) * 1.42, s = abs(x), y = -2.12 - 0.22 * s, a = (hash(i + 0.31) - 0.5) * 2.5, c = Math.sin(a), d = Math.cos(a); let lo = 0, hi = 0.9
+    for (let k = 0; k < 14; k++) { const r = (lo + hi) / 2; if (body(x, y + d * r, -0.16 + c * r) < 0) lo = r; else hi = r }
+    root.set([x, y + d * lo, -0.16 + c * lo, 0.62 + 0.40 * hash(i + 0.57)], i * 4)
+    const X = x * 0.75, Z = c * (1.15 - 0.35 * s), l = hypot(X, Z) || 1; flow.set([X / l, Z / l, 0.50 + 0.30 * hash(i + 0.47), hash(i + 0.79)], i * 4)
+  }
+  return { root, flow, count: n }
+}
+/** The gown: from the breast and the hips to the ground, from the forearms like sleeves, and from the shoulders down the back. */
+export function gown(n: number): Strands {
+  const root = new Float32Array(n * 4), flow = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    const q = i % 10, s = hash(i + 0.13), own = hash(i + 0.79)
+    if (q < 7) {
+      const a = hash(i + 0.31) * TAU, y = q < 4 ? -2.75 - 0.9 * s - 0.35 * Math.cos(2 * a) : -5.2 - 1.6 * s, c = Math.sin(a), d = Math.cos(a); let lo = 0, hi = q < 4 ? 1.02 : 1.6
+      for (let k = 0; k < 14; k++) { const r = (lo + hi) / 2; if (body(c * r, y, d * r) < 0) lo = r; else hi = r }
+      root.set([c * lo, y, d * lo, y - HEM - 0.5 * hash(i + 0.57)], i * 4); flow.set([c, d, 1.5 + 0.9 * hash(i + 0.47), own], i * 4)
+    } else if (q < 9) {
+      const side = q === 7 ? -1 : 1, t = 2 + 2.9 * s, k = Math.floor(t), a = ARM[k], b = ARM[k + 1], u = t - k, w = hash(i + 0.31) * TAU, r = (a[3] + (b[3] - a[3]) * u) * 0.9
+      root.set([side * (a[0] + (b[0] - a[0]) * u + Math.cos(w) * r), a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u + Math.sin(w) * r, 1.3 + 2.3 * hash(i + 0.57) * (0.4 + 0.6 * s)], i * 4)
+      flow.set([side * 0.55, -0.55, 0.35 + 0.5 * hash(i + 0.47), own], i * 4)
+    } else {
+      const x = (s - 0.5) * 2.1
+      root.set([x, -2.5 - 0.35 * abs(x), -0.60 + 0.24 * abs(x), 8.2 + 2.6 * hash(i + 0.57)], i * 4); flow.set([x * 0.75, -0.8, 1.5 + 0.8 * hash(i + 0.47), own], i * 4)
+    }
+  }
+  return { root, flow, count: n }
 }

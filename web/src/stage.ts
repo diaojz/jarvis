@@ -156,7 +156,7 @@ export class Stage {
       const { Being } = await import('./being'), s = this.being ?? new Being(this.tree, this.gl)
       this.being = s
       try { await s.ready } catch { this.being = null; this.want = 'tree'; throw new Error('守汐没能出现，刷新页面再试') }
-      s.setVoice(this.voice); s.setFace(...this.mask); s.up = this.visorUp; s.oncue = (k, tune) => this.oncue(k, tune)
+      s.setVoice(this.voice); s.setFace(...this.mask); s.up = this.visorUp; s.setDensity(LEVELS[this.pace.level].density); s.oncue = (k, tune) => this.oncue(k, tune)
     }
     if (this.want !== f || this.tree.form === f) return           // changed again while loading
     const t = this.tree, u = t.u, lit = u.uFocus.value > 0.5 || this.tween.some(x => x.u === u.uFocus && x.to === 1) ? t.data.points.filter((_, i) => t.hot[i]).map(p => p[0]) : []
@@ -180,17 +180,17 @@ export class Stage {
   /** Is this place on the screen covered by the head? `depth`: how far away it is. */
   private covered(x: number, y: number, depth = Infinity) {
     if (this.tree.form !== 'suit') return false
-    const c = this.mid.copy(ORIGIN), d = c.distanceTo(this.cam.position), s = innerHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360) * d)
+    const c = this.mid.copy(ORIGIN).setY(ORIGIN.y + 0.14), d = c.distanceTo(this.cam.position), s = innerHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360) * d)
     this.project(c)
-    return depth > d && ((x - c.x) / (0.56 * s)) ** 2 + ((y - c.y) / (0.84 * s)) ** 2 < 1
+    return depth > d && ((x - c.x) / (0.60 * s)) ** 2 + ((y - c.y) / (0.80 * s)) ** 2 < 1
   }
   /** Move words that belong to something behind the head sideways until none of them lie on it. */
   private beside(x: number, y: number, w: number, depth: number) {
     if (this.tree.form !== 'suit') return x
-    const c = this.mid.copy(ORIGIN), d = c.distanceTo(this.cam.position), s = innerHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360) * d)
+    const c = this.mid.copy(ORIGIN).setY(ORIGIN.y + 0.14), d = c.distanceTo(this.cam.position), s = innerHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360) * d)
     if (depth <= d) return x
     this.project(c)
-    const room = 0.56 * s * Math.sqrt(Math.max(0, 1 - ((y - c.y) / (0.84 * s)) ** 2))
+    const room = 0.60 * s * Math.sqrt(Math.max(0, 1 - ((y - c.y) / (0.80 * s)) ** 2))
     return room && Math.abs(x - c.x) < room + w / 2 + 8 ? c.x + Math.sign(x - c.x || 1) * (room + w / 2 + 8) : x
   }
   private mid = new THREE.Vector3()
@@ -371,6 +371,7 @@ export class Stage {
   setHover(t: Target) {
     if (t?.kind !== 'memory' || this.hover?.kind !== 'memory' || t.id !== this.hover.id) this.hoverAt = this.time
     this.hover = t; this.pace.poke()
+    if (this.being) this.being.touched = t?.kind === 'heart'
     this.tree.touch(t?.kind === 'part' ? this.parts.findIndex(p => p.key === t.key) : t?.kind === 'heart' ? -1 : null)
     this.names.forEach((l, i) => l.el.classList.toggle('near', t?.kind === 'part' && this.parts[i].key === t.key))
     this.canvas.classList.toggle('aim', !!t)
@@ -388,7 +389,7 @@ export class Stage {
     const w = innerWidth, h = innerHeight, { left, right, bottom, top } = this.inset, dpr = Math.min(devicePixelRatio, LEVELS[this.pace.level].dpr), lv = LEVELS[this.pace.level]
     this.gl.setPixelRatio(dpr); this.gl.setSize(w, h, false)
     this.post.setSize(w * dpr, h * dpr, lv.samples, 0.6)      // a soft glow does not need every pixel
-    this.shadows.set(lv.shadow, lv.shadow > 1024 ? 1 : 2); this.tree.setDensity(lv.density); this.pace.poke()
+    this.shadows.set(lv.shadow, lv.shadow > 1024 ? 1 : 2); this.tree.setDensity(lv.density); this.being?.setDensity(lv.density); this.pace.poke()
     this.cam.aspect = w / h
     // Step back until the scene fits the space that the panels leave free.
     this.fit.to = Math.max(1, h * 0.8 / Math.max(180, Math.min((w - left - right) * 0.80, h - bottom - top)))
@@ -461,7 +462,7 @@ export class Stage {
     spot.value += ((i !== undefined ? 1 : 0) - spot.value) * Math.min(1, dt * 16)
     this.ring.visible = spot.value > 0.01
     const bloom = this.post.bloom
-    bloom.strength = this.glow.step(dt) * (this.tree.form === 'tree' ? 1.35 : 1); bloom.threshold = this.tree.form === 'tree' ? 0.62 : 0.85; bloom.enabled = bloom.strength > 0.01
+    bloom.strength = this.glow.step(dt) * (this.tree.form === 'tree' ? 1.35 : 1.2); bloom.threshold = this.tree.form === 'tree' ? 0.62 : 0.68; bloom.enabled = bloom.strength > 0.01
     this.rise += ((this.begun ? 1 : 0) - this.rise) * Math.min(1, dt * 1.5)
     this.planet.u.uRise.value = this.rise
     this.pace.begin()

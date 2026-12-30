@@ -14,7 +14,7 @@ export function thin(list: Thin[], v: number) {
 const TAU = Math.PI * 2
 const gauss = (i: number) => (hash(i) + hash(i + 0.37) + hash(i + 0.71) - 1.5) * 0.9
 /** The planet's own table of random numbers, so that noise costs two look-ups. */
-const NOISE = /* glsl */`
+export const NOISE = /* glsl */`
 uniform highp sampler3D uNoise;
 float ns(vec3 p){ vec3 i=floor(p), u=p-i; ivec3 k=ivec3(i)&63; u=u*u*(3.0-2.0*u); vec4 a=mix(texelFetch(uNoise,k,0),texelFetch(uNoise,ivec3(k.xy,(k.z+1)&63),0),u.z); vec2 b=mix(a.xz,a.yw,u.x); return mix(b.x,b.y,u.y); }
 float fbm(vec3 p){ float s=0.0, a=0.5; for(int i=0;i<5;i++){ s+=a*ns(p); p=p.yzx*2.03+7.1; a*=0.5; } return s*1.032; }

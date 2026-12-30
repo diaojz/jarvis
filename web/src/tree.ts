@@ -84,8 +84,8 @@ void main(){ vec2 p=gl_PointCoord*2.0-1.0; float d=length(p), a=atan(p.y,p.x); i
   vec2 q=p+vec2(0.0,0.62+0.03*sin(uTime*0.8)); float r=length(q), th=atan(q.x,q.y), open=0.30+0.80*sqrt(clamp(r/1.15,0.0,1.0)), edge=1.12+0.10*vW-0.30*exp(-th*th*90.0)+0.02*sin(th*11.0), e=fwidth(r)*1.5;
   float leaf=smoothstep(edge,edge-e,r)*smoothstep(open,open-e/max(r,0.2),abs(th)), n=th/open*6.0, vein=smoothstep(0.12+fwidth(n),0.02,abs(fract(n)-0.5))*smoothstep(0.1,0.4,r), rim=smoothstep(edge-0.09,edge,r)+smoothstep(open-0.10/max(r,0.2),open,abs(th));
   vec3 c=mix(uHue,uHue2,r*0.5); gl_FragColor=vec4((c*(leaf*(0.16+0.30*vein+0.45*rim)+exp(-d*3.5)*0.22)+mix(c,vec3(1.0),0.6)*leaf*exp(-r*r*5.0)*(0.5+vW))*vK*(0.75+0.7*vW),1.0); }`)), 7)
-    const valley = vale(this.host); this.valley = valley.spare; this.paint = valley.paint; this.wood = [this.buildHeart(), this.buildHalo(), ...valley.parts]; this.dust = this.buildDust()
-    this.lasting = [this.bonds.mesh, this.buds, ...this.wood, this.dust]
+    const valley = vale(this.host); this.valley = valley.spare; this.paint = valley.paint; this.wood = [this.buildHeart(), this.buildHalo()]; this.dust = this.buildDust()
+    this.lasting = [this.bonds.mesh, this.buds, ...this.wood, ...valley.parts, this.dust]
     this.group.add(this.bonds.mesh)
   }
 
@@ -218,7 +218,7 @@ void main(){ float d=length(vP), a=atan(vP.y,vP.x)/6.28318+0.5, g; if(d>1.0) dis
     a.points.forEach((p, i) => {
       const k = Math.min(K - 1, Math.max(0, p[5])), home = this.homes[k]
       this.limb.set([home.x, home.y, home.z], i * 3)
-      c.setHSL(((hue - 14 + 28 * (K > 1 ? k / (K - 1) : 0.5) + (hash(i) - 0.5) * 16 + 720) % 360) / 360, 0.92, 0.58)
+      c.setHSL(((tone(hue, K, k) + (hash(i) - 0.5) * 12 + 720) % 360) / 360, 0.90, 0.58)
       tint.set([c.r, c.g, c.b], i * 3); row[i] = k; arm[i] = K + Math.min(arms - 1, Number(p[7] ?? 0))
     })
     this.buildStrands(tint)
@@ -275,7 +275,7 @@ void main(){ vec3 p=star(p4,isle); vec4 m=modelViewMatrix*vec4(p,1.0); gl_Positi
       `uniform float uTime; varying vec3 vC; varying float vA,vSeed,vFine,vBlur,vHot;
 void main(){ vec2 p=gl_PointCoord*2.0-1.0; float d=length(p); if(d>1.0) discard;
   float e=fwidth(d)*1.3, q=fract(atan(p.y,p.x)/6.28318*2.0+vSeed*7.0+uTime*(0.03+0.05*vSeed)), ring=smoothstep(e,0.0,abs(d-0.46)-0.012)*step(0.22,q)*vFine;
-    gl_FragColor=vec4((vC*(exp(-d*d*16.0)*0.55+ring*0.75+pow(1.0-d,3.0)*0.10)+mix(vC,vec3(1.0),0.65)*exp(-d*d*mix(120.0,40.0,vBlur))*1.2)*vA,1.0); }`)), 5)
+    gl_FragColor=vec4((vC*(exp(-d*d*16.0)*0.55+ring*0.34+pow(1.0-d,3.0)*0.10)+mix(vC,vec3(1.0),0.65)*exp(-d*d*mix(120.0,40.0,vBlur))*1.2)*vA,1.0); }`)), 5)
   }
 
   /** Similar memories of one topic, joined by fine threads. Threads between topics only show up as bonds, on demand. */
