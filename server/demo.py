@@ -53,7 +53,7 @@ THING = ["雨打在铁皮棚上", "地铁进站的风", "傍晚的钟声", "旧�
 
 
 def create() -> dict:
-    p = store.create("林澈", aliases=["阿澈"], hue=190, demo=True,
+    p = store.create("城北", aliases=["阿北"], hue=190, demo=True,
                      bio="【虚构演示人物】声音设计师，「潮汐」App 联合创始人，住在杭州。")
     v, rng = store.vault(p["id"]), random.Random(42)
     at = lambda d, h=21: datetime.fromisoformat(d).replace(hour=h, minute=rng.randrange(60)).timestamp()
@@ -75,10 +75,10 @@ def create() -> dict:
             if rng.random() < 0.5:
                 ms.append((who, peer, t, rng.choice(OPEN)))
             for q, a in rng.sample(pairs, rng.choice([1, 2, 2])):
-                ms += [(who, peer, t + 40, q), (who, "阿澈", t + 95, a)]
+                ms += [(who, peer, t + 40, q), (who, "阿北", t + 95, a)]
                 t += 150
             if rng.random() < 0.6:
-                ms.append((who, rng.choice([peer, "阿澈"]), t + 60, rng.choice(TAIL)))
+                ms.append((who, rng.choice([peer, "阿北"]), t + 60, rng.choice(TAIL)))
         doc = v.add_doc(sha=f"demo-chat-{who}", title=f"与{who}的聊天", kind="chat", source="demo")
         v.add_messages(doc, ms)
         v.add_chunks(doc, list(parsers.chat_chunks(ms)))

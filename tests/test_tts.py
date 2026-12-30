@@ -155,9 +155,9 @@ def test_the_microphone_uses_the_quick_model_and_falls_back(monkeypatch):
     monkeypatch.setattr(media, "_pcm", lambda p: np.ones(16000, np.float32))
     monkeypatch.setattr(media, "transcribe", lambda p, n=(): [{"text": "慢的"}])
     config.save({"speech": "local"})
-    names = ["苏晚", "陈默", "林澈"]
+    names = ["苏晚", "陈默", "城北"]
     assert media.hear("a.wav", names) == "和苏晚开会。" and heard[0]["hotwords"] == names and "language" not in heard[0]
-    m.text = "苏晚, 陈默, 林澈"                              # only the list of names: that was noise
+    m.text = "苏晚, 陈默, 城北"                              # only the list of names: that was noise
     assert media.hear("a.wav", names) == ""
     m.text = None
     assert media.hear("a.wav", names) == "慢的"
