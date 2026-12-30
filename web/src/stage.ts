@@ -154,7 +154,7 @@ export class Stage {
   async setForm(f: Form) {
     this.want = f
     if (f === 'suit' && !this.being) {
-      const { Being } = await import('./being'), s = this.being ?? new Being(this.tree, this.gl)
+      const { Being } = await import('./being'), s = this.being ?? new Being(this.tree)
       this.being = s
       try { await s.ready } catch { this.being = null; this.want = 'tree'; throw new Error(`${FIGURE}没能出现，刷新页面再试`) }
       s.setVoice(this.voice); s.setFace(...this.mask); s.up = this.visorUp; s.setDensity(LEVELS[this.pace.level].density); s.oncue = (k, tune) => this.oncue(k, tune)

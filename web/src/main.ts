@@ -1,4 +1,4 @@
-import { FIGURE } from './figure'
+import { FIGURE, FUTURE } from './figure'
 import './style.css'
 import './future.css'
 import { chat, del, get, patch, post, raw, DEMO, KIND } from './api'
@@ -269,7 +269,7 @@ async function boot() {
   llm.classList.toggle('bad', !s.llm.ok || s.llm.fallback)
   hud.set({ 模型: s.llm.model, 语音: s.speech.relay || s.speech.gemini ? `云端 ${s.settings.speech_voice}` : '本机' })
   modes.children[0].textContent = 'JARVIS'; modes.children[1].textContent = '分身'; modes.children[1].setAttribute('title', `${p.name}的分身`)
-  if (!DEMO) { modes.children[2].textContent = '2030'; modes.children[2].setAttribute('title', '2030 年的你'); await future.load().catch(oops) }
+  if (!DEMO) { modes.children[2].textContent = FUTURE; modes.children[2].setAttribute('title', '2030 年的你'); await future.load().catch(oops) }
   mask.wear(p.id)
   await refresh()
   if (!DEMO) void sprouts.enter().catch(() => {})
@@ -396,7 +396,7 @@ function help() {
     h('p', {}, `鼠标 / 触屏：拖动旋转并甩出惯性，滚轮或双指缩放，Shift + 拖动转第四维，点树心（${FIGURE}版点它的脸）展开或收起功能，点叶子（${FIGURE}版点光点）选中它、再点一次打开，点主题名走近它。`),
     h('p', {}, '看懂这棵树：一片叶子是一段记忆，越新越亮；一团叶子是一个主题，记忆越多越大；一条树根是一种记忆类型；水面一圈是一年，从里往外由旧到新，一圈分 12 段，越亮的月份记忆越多。珊瑚色只表示「找到了」。暗处的叶子、落叶和倒影只是装饰。'),
     h('p', {}, '键盘：/ 或 ⌘K / Ctrl+K 打开 AI 搜索，方向键转动，+ / − 缩放，E 展开或收起树心，, / . 切换主题，H 回到总览，[ / ] 选上一条、下一条记忆，Enter 选中，Esc 逐层返回。'),
-    h('p', {}, `外观：顶部「记忆树 / ${FIGURE}」随时切换，记忆和功能都一样。${FIGURE}是记忆聚成的形体，原创造型：短发、立领外衣，衣摆散成和记忆树一样的光丝；听你说话时睁大眼睛，思考时发梢浮起。「换脸」可以上传一张照片，它的脸打开时就能看到，照片不离开这台电脑。`),
+    h('p', {}, `外观：顶部「记忆树 / ${FIGURE}」随时切换，记忆和功能都一样。${FIGURE}是记忆聚成的形体，原创造型：全身由光点聚成，腰下散成和记忆树一样的光丝。听你说话时，身后光环的细线向内收；思考时，一点光绕着光环走；说话时，细线随声音向外伸。「换脸」可以上传一张照片，它会用同样的光点显出照片里的五官，照片不离开这台电脑。`),
     h('p', {}, '手势：移动手来瞄准，拇指和食指捏一下是点击，捏住移动是拖动（空间里旋转，列表里滚动），双手捏住拉开或合拢是缩放。关闭卡片：捏一下卡片外面或「关闭」。')))
 }
 

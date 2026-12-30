@@ -4,7 +4,7 @@ import { faceFrom, forget, keep, saved } from './face'
 import type { Face, Look } from './face'
 import type { Stage } from './stage'
 
-/** Which face is behind the open face of 守汐: the dialog, and what this browser remembers of it. */
+/** Whose features 守汐 borrows: the dialog, and what this browser remembers of it. */
 export class Mask {
   private pid = ''; private face: Face | null = null
   private look: Look = localStorage.getItem('face-look') === 'gold' ? 'gold' : 'holo'
@@ -42,10 +42,10 @@ export class Mask {
     }
     file.addEventListener('change', () => void take(file.files?.[0]))
     const m = modal('换脸',
-      h('p', {}, `上传一张正面照，脸会变成立体的，${FIGURE}的脸打开时就能看到。也可以把照片拖到这里。`),
+      h('p', {}, `上传一张正面照，${FIGURE}会用光点显出照片里的五官，头发和身体不变。也可以把照片拖到这里。展开功能时，总会显示照片的脸。`),
       h('div', { class: 'row' }, pick, file, drop), state,
       choice<Look>('效果', [['holo', '全息'], ['gold', '鎏金']], () => this.look, v => { this.look = v; localStorage.setItem('face-look', v); this.apply() }),
-      choice(`${FIGURE}的脸`, [['up', '打开'], ['down', '合上']], () => this.up ? 'up' : 'down', v => this.lift(v === 'up')),
+      choice('平时的脸', [['up', '照片的'], ['down', '原来的']], () => this.up ? 'up' : 'down', v => this.lift(v === 'up')),
       h('p', { class: 'hint' }, '照片只在这个页面里处理，不会上传。处理结果只存在这个浏览器，不进备份。请只用本人或已经同意的人的照片。'))
     // A photo dropped here is a face, not a memory to import.
     m.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); void take(e.dataTransfer?.files[0]) })

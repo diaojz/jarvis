@@ -1,5 +1,6 @@
 import { del, events, get, post, KIND } from './api'
 import { act, day, h, modal, toast } from './dom'
+import { FUTURE } from './figure'
 import { Lights } from './lights'
 import { pieces } from './marks'
 import type { Stage } from './stage'
@@ -97,7 +98,7 @@ export class Future {
     const { log } = this.host, f = this.fog, today = day(Date.now() / 1000), kids: Node[] = []
     if (!f) {
       const old = [...this.list].sort((a, b) => b.seen - a.seen).slice(0, 5)
-      log.replaceChildren(h('div', { class: 'intro' }, h('p', {}, '我是 2030 年的你，只记得你记得的事。说一件你还没想明白的。'),
+      log.replaceChildren(h('div', { class: 'intro' }, h('p', {}, `我是${FUTURE === '2030' ? ' ' : `${FUTURE}，`}2030 年的你，只记得你记得的事。说一件你还没想明白的。`),
         old.map(x => h('button', { type: 'button', class: 'ghost', onclick: () => this.host.go(x.id) }, x.lights.length ? `看清过：${x.lights.at(-1)!.text}` : `接着说：${x.title}`))))
       return
     }
