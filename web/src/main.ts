@@ -346,6 +346,7 @@ function welcome() {
     h('div', { class: 'row' },
       h('button', { class: 'ghost', type: 'button', onclick: act(async () => { await post('/personas/demo'); await boot() }) }, '先看虚构的示例人物'),
       h('button', { class: 'ghost', type: 'button', onclick: () => restoreDialog(boot) }, '从备份恢复'))))
+  if (matchMedia('(hover: hover)').matches) name.focus({ preventScroll: true })   // not on a phone, where the keyboard would cover the page
 }
 
 function switcher() {
