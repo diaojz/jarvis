@@ -201,7 +201,7 @@ const shell = [topics.box, future.lights.box, h('header', { class: 'top' }, h('d
 sky.blocks = [tip, talk]
 if (DEMO) {                                        // speech needs the local backend
   callBtn.hidden = mic.hidden = voiceBtn.hidden = true
-  const note = h('p', { class: 'demo-note' }, '体验版 · 人物与内容均为虚构', h('a', { href: 'https://github.com/diaojz/javis#readme', target: '_blank', rel: 'noopener' }, '安装到自己的电脑'))
+  const note = h('p', { class: 'demo-note' }, '体验版 · 人物与内容均为虚构', h('a', { href: 'https://github.com/diaojz/jarvis#readme', target: '_blank', rel: 'noopener' }, '安装到自己的电脑'))
   shell.push(note); sky.blocks.push(note)
 }
 const hands: Hands = new Hands(video, r => pointer.take(r), s => { if (camState.textContent !== s) camState.textContent = s })

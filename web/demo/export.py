@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-with tempfile.TemporaryDirectory(prefix="javis-demo-") as tmp:
+with tempfile.TemporaryDirectory(prefix="jarvis-demo-") as tmp:
     os.environ["JARVIS_DATA"] = tmp                 # must be set before the server modules load
     from server import app, demo
     p = demo.create()
