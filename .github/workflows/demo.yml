@@ -1,0 +1,39 @@
+name: Demo
+# 公开体验版：只含虚构人物，手动触发才发布
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=always
+      - name: 手势和人脸模型（不入库，构建时下载）
+        run: |
+          mkdir -p public/mp
+          cp node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_{internal,module_internal}.{js,wasm} public/mp/
+          for m in hand face; do
+            curl -fsSL --retry 3 -o public/mp/${m}_landmarker.task https://storage.googleapis.com/mediapipe-models/${m}_landmarker/${m}_landmarker/float16/1/${m}_landmarker.task
+          done
+      - run: npm test
+      - run: npm run build:demo
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist-demo
+      - id: deploy
+        uses: actions/deploy-pages@v4
