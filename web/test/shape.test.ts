@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { body, gown, hair, hairline, head, HEM, skin } from '../src/shape.ts'
+import { body, gown, head, HEM, mane, skin } from '../src/shape.ts'
 
 test('the skin of the head is closed and looks outwards', () => {
   const s = skin(head, [-0.9, -1.2, -1.1], [0.9, 1.2, 1.1], 0.05), edges = new Map<string, number>()
@@ -17,14 +17,9 @@ test('the neck reaches into the head, so the figure is one', () => {
   for (let y = -1.6; y < 0; y += 0.02) assert.ok(head(0, y, -0.1) < 0 || body(0, y, -0.1) < 0, `gap at ${y}`)
 })
 
-test('hair grows behind the hairline and never crosses the face', () => {
-  const h = hair(2000)
-  for (let i = 0; i < h.count; i++) {
-    const [az, el, end] = h.root.subarray(i * 4, i * 4 + 4)
-    assert.ok(el >= hairline(az) - 1e-6)
-    assert.ok(Math.abs(end) >= Math.abs(az) - 1e-6 && Math.sign(end) === Math.sign(az), 'it leaves on its own side, away from the front')
-    assert.ok(Math.abs(end) > 1.6, 'at the ears or behind them')
-  }
+test('hair covers the crown and leaves the eyes, the nose and the mouth free', () => {
+  assert.ok(mane(0, 0.86, -0.1) < 0 && mane(0, 0.3, -0.88) < 0)
+  for (let x = -0.33; x <= 0.33; x += 0.03) for (let y = -0.75; y <= 0.06; y += 0.03) for (let z = 0.35; z < 1; z += 0.03) assert.ok(mane(x, y, z) > 0, `hair at ${x}, ${y}, ${z}`)
 })
 
 test('the gown starts at the figure and ends above the ground', () => {

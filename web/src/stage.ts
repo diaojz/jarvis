@@ -1,3 +1,4 @@
+import { FIGURE } from './figure'
 import * as THREE from 'three'
 import type { Atlas } from './api'
 import type { Target } from './machine'
@@ -155,7 +156,7 @@ export class Stage {
     if (f === 'suit' && !this.being) {
       const { Being } = await import('./being'), s = this.being ?? new Being(this.tree, this.gl)
       this.being = s
-      try { await s.ready } catch { this.being = null; this.want = 'tree'; throw new Error('守汐没能出现，刷新页面再试') }
+      try { await s.ready } catch { this.being = null; this.want = 'tree'; throw new Error(`${FIGURE}没能出现，刷新页面再试`) }
       s.setVoice(this.voice); s.setFace(...this.mask); s.up = this.visorUp; s.setDensity(LEVELS[this.pace.level].density); s.oncue = (k, tune) => this.oncue(k, tune)
     }
     if (this.want !== f || this.tree.form === f) return           // changed again while loading

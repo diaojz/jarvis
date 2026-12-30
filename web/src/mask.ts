@@ -1,3 +1,4 @@
+import { FIGURE } from './figure'
 import { h, modal, toast } from './dom'
 import { faceFrom, forget, keep, saved } from './face'
 import type { Face, Look } from './face'
@@ -41,10 +42,10 @@ export class Mask {
     }
     file.addEventListener('change', () => void take(file.files?.[0]))
     const m = modal('换脸',
-      h('p', {}, '上传一张正面照，脸会变成立体的，守汐的脸打开时就能看到。也可以把照片拖到这里。'),
+      h('p', {}, `上传一张正面照，脸会变成立体的，${FIGURE}的脸打开时就能看到。也可以把照片拖到这里。`),
       h('div', { class: 'row' }, pick, file, drop), state,
       choice<Look>('效果', [['holo', '全息'], ['gold', '鎏金']], () => this.look, v => { this.look = v; localStorage.setItem('face-look', v); this.apply() }),
-      choice('守汐的脸', [['up', '打开'], ['down', '合上']], () => this.up ? 'up' : 'down', v => this.lift(v === 'up')),
+      choice(`${FIGURE}的脸`, [['up', '打开'], ['down', '合上']], () => this.up ? 'up' : 'down', v => this.lift(v === 'up')),
       h('p', { class: 'hint' }, '照片只在这个页面里处理，不会上传。处理结果只存在这个浏览器，不进备份。请只用本人或已经同意的人的照片。'))
     // A photo dropped here is a face, not a memory to import.
     m.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); void take(e.dataTransfer?.files[0]) })

@@ -1,3 +1,4 @@
+import { FIGURE } from './figure'
 import './style.css'
 import './future.css'
 import { chat, del, get, patch, post, raw, DEMO, KIND } from './api'
@@ -99,14 +100,14 @@ const mac = /Mac|iP/.test(navigator.platform)
 const findBtn = h('button', { type: 'button', class: 'find', title: `AI 搜索（/ 或 ${mac ? '⌘' : 'Ctrl '}K）`, 'aria-keyshortcuts': '/ Control+K Meta+K', onclick: find }, 'AI 搜索', h('kbd', {}, '/'))
 const mask = new Mask(sky)
 /** One click between the two looks of the same memories. */
-const forms = h('div', { class: 'modes forms', role: 'group', 'aria-label': '外观' }, ([['tree', '记忆树'], ['suit', '守汐']] as [Form, string][]).map(([f, name]) =>
+const forms = h('div', { class: 'modes forms', role: 'group', 'aria-label': '外观' }, ([['tree', '记忆树'], ['suit', FIGURE]] as [Form, string][]).map(([f, name]) =>
   h('button', { type: 'button', 'data-f': f, onclick: () => void wear(f).catch(oops) }, name)))
 const faceBtn = h('button', { type: 'button', class: 'ghost face', 'aria-haspopup': 'dialog', onclick: () => mask.dialog(ctx.pid) }, '换脸')
 let worn: Form = 'tree'
 async function wear(f: Form) {
   const draw = (f: Form) => {
     forms.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === f))); faceBtn.hidden = f !== 'suit'
-    document.getElementById('sky')!.setAttribute('aria-label', f === 'suit' ? '守汐与记忆' : '记忆树')
+    document.getElementById('sky')!.setAttribute('aria-label', f === 'suit' ? `${FIGURE}与记忆` : '记忆树')
   }
   worn = f; draw(f); guide()
   // 守汐 may take a moment to grow: only the last choice is remembered.
@@ -189,7 +190,7 @@ function guide() {
   voyage.classList.toggle('still', stop === 0 || stop === 1); voyage.classList.toggle('shore', stop === 1)
   if (stop !== 0 && stop !== 1) return
   const how = hands.on ? '双手捏住，慢慢拉开' : matchMedia('(pointer: coarse)').matches ? '双指慢慢张开' : '向上滚动滚轮'
-  placeText.textContent = stop ? worn === 'suit' ? `守汐悬在岸边。${how}，走到它面前。` : `种子醒着。${how}，让它长成树。` : sky.tree.data.points.length ? `每一点灯都是你的一段记忆，点开看它为什么亮。${how}，降落到水边。` : `有了三段记忆，这里会亮起第一批灯。${how}，降落到水边。`
+  placeText.textContent = stop ? worn === 'suit' ? `${FIGURE}悬在岸边。${how}，走到它面前。` : `种子醒着。${how}，让它长成树。` : sky.tree.data.points.length ? `每一点灯都是你的一段记忆，点开看它为什么亮。${how}，降落到水边。` : `有了三段记忆，这里会亮起第一批灯。${how}，降落到水边。`
   onBtn.textContent = stop ? worn === 'suit' ? '走近它' : '让它生长' : '降落'; skipBtn.textContent = worn === 'suit' ? '直接到面前' : '直接到树下'
 }
 const future = new Future({ sky, log, pid: () => ctx.pid, open: id => void openMemory(id), ask: t => void ask(t), busy: () => !!answering,
@@ -391,11 +392,11 @@ function closeDrawer() {
 
 function help() {
   modal('操作方式', h('div', { class: 'help' },
-    h('p', {}, `旅程：从「${NAME}」的轨道出发，放大是降落，到水边再放大，种子就长成记忆树；每次松手都会停在下一站。在树下一直缩小，或按 P，回到星球。Esc 直接到树下。选「守汐」时走同一条路：先在水边看到它的全身，再放大就走到它面前。`),
-    h('p', {}, '鼠标 / 触屏：拖动旋转并甩出惯性，滚轮或双指缩放，Shift + 拖动转第四维，点树心（守汐版点它的脸）展开或收起功能，点叶子（守汐版点薄片）选中它、再点一次打开，点主题名走近它。'),
+    h('p', {}, `旅程：从「${NAME}」的轨道出发，放大是降落，到水边再放大，种子就长成记忆树；每次松手都会停在下一站。在树下一直缩小，或按 P，回到星球。Esc 直接到树下。选「${FIGURE}」时走同一条路：先在水边看到它的全身，再放大就走到它面前。`),
+    h('p', {}, `鼠标 / 触屏：拖动旋转并甩出惯性，滚轮或双指缩放，Shift + 拖动转第四维，点树心（${FIGURE}版点它的脸）展开或收起功能，点叶子（${FIGURE}版点光点）选中它、再点一次打开，点主题名走近它。`),
     h('p', {}, '看懂这棵树：一片叶子是一段记忆，越新越亮；一团叶子是一个主题，记忆越多越大；一条树根是一种记忆类型；水面一圈是一年，从里往外由旧到新，一圈分 12 段，越亮的月份记忆越多。珊瑚色只表示「找到了」。暗处的叶子、落叶和倒影只是装饰。'),
     h('p', {}, '键盘：/ 或 ⌘K / Ctrl+K 打开 AI 搜索，方向键转动，+ / − 缩放，E 展开或收起树心，, / . 切换主题，H 回到总览，[ / ] 选上一条、下一条记忆，Enter 选中，Esc 逐层返回。'),
-    h('p', {}, '外观：顶部「记忆树 / 守汐」随时切换，记忆和功能都一样。守汐是记忆聚成的形体，原创造型：专注的地方凝成实体，其余散成薄片和光；听你说话时收拢，思考时散开。「换脸」可以上传一张照片，它的脸打开时就能看到，照片不离开这台电脑。'),
+    h('p', {}, `外观：顶部「记忆树 / ${FIGURE}」随时切换，记忆和功能都一样。${FIGURE}是记忆聚成的形体，原创造型：短发、立领外衣，衣摆散成和记忆树一样的光丝；听你说话时睁大眼睛，思考时发梢浮起。「换脸」可以上传一张照片，它的脸打开时就能看到，照片不离开这台电脑。`),
     h('p', {}, '手势：移动手来瞄准，拇指和食指捏一下是点击，捏住移动是拖动（空间里旋转，列表里滚动），双手捏住拉开或合拢是缩放。关闭卡片：捏一下卡片外面或「关闭」。')))
 }
 
