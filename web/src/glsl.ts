@@ -29,7 +29,7 @@ vec3 path(float row, float s){
   float x=clamp(s,0.0,1.0)*${f(LEN - 1)}; int i=min(int(x),${LEN - 2});
   return mix(texelFetch(uPath,ivec2(i,int(row)),0).xyz, texelFetch(uPath,ivec2(i+1,int(row)),0).xyz, x-float(i));
 }
-/** Around 守汐: the way from a memory to the collar under the helmet. */
+/** Around 刁爷: the way from a memory to the collar under the helmet. */
 vec3 course(vec3 from, vec3 limb, float seed, float row, float arm, float s){
   if(s<0.3) return mix(from,limb,s/0.3);
   if(s<0.85) return mix(limb,path(row,(s-0.3)/0.55),smoothstep(0.3,0.46,s));

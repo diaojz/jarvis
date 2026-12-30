@@ -4,7 +4,7 @@ import { faceFrom, forget, keep, saved } from './face'
 import type { Face, Look } from './face'
 import type { Stage } from './stage'
 
-/** Whose features 守汐 borrows: the dialog, and what this browser remembers of it. */
+/** Whose features 刁爷 borrows: the dialog, and what this browser remembers of it. */
 export class Mask {
   private pid = ''; private face: Face | null = null
   private look: Look = localStorage.getItem('face-look') === 'gold' ? 'gold' : 'holo'

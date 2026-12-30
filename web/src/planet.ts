@@ -350,7 +350,7 @@ void main(){
     if(wild>0.0){ // The forests of the outside: moonlight on the relief, crowns that shine, threads that all lead to the tree. All of it is nature: what shines for a memory is drawn by topics.ts.
       float live=grows*far_, tree=woods(vQ,foot); vec3 cold=vec3(dot(c,vec3(0.4)))*vec3(0.62,0.80,1.10);
       col+=cold*luna*mix(0.55,2.6,smoothstep(16.0,6.0,r))*(0.10+1.25*max(0.0,dot(N,LUNA)))+wild*(own*tree*live*(0.15+0.10*pull)*mix(1.0,1.3,high)+own*web*grows*max(far_,0.30)*(0.16+0.50*pull)+vec3(0.45,0.80,1.0)*web*web*grows*far_*(0.05+0.26*pull)); }
-    // Where 守汐 hangs over the shore the tide has just left: a film of water on the sand, whole underneath, in patches further out.
+    // Where 刁爷 hangs over the shore the tide has just left: a film of water on the sand, whole underneath, in patches further out.
     if(uWet*uMirrorA>0.0&&r<8.0){ vec4 a=nd(vQ*1.1+5.0), b=nd(vQ*4.3+vec3(uTime*0.10,0.0,uTime*0.07)); float film=uWet*uMirrorA*smoothstep(7.5,2.5,r+(a.x-0.5)*3.0);
       vec3 g=vec3(a.y,0.0,a.w)*0.010+vec3(b.y,0.0,b.w)*0.007, W=normalize(n-g), v=reflect(d,W); v=normalize(v+n*max(0.0,0.02-dot(v,n))); float F=0.02+0.98*pow(1.0-max(dot(W,-d),0.0),5.0);
       vec3 t, back=air(vW+n*0.4,v,1e9,8,t); vec2 uv=gl_FragCoord.xy/uRes; uv.x=1.0-uv.x; uv+=vec2(-g.x*0.55,-abs(g.z)*0.9)*min(1.0,9.0/far);

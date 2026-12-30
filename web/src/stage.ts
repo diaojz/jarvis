@@ -150,7 +150,7 @@ export class Stage {
       this.planet.warm(gl, cam)
     } catch (e) { console.warn('warm', e) } finally { to.dispose() }
   }
-  /** The same memories around the head of 守汐 instead of in a tree, and back. What is lit stays lit. */
+  /** The same memories around the head of 刁爷 instead of in a tree, and back. What is lit stays lit. */
   async setForm(f: Form) {
     this.want = f
     if (f === 'suit' && !this.being) {
@@ -271,7 +271,7 @@ export class Stage {
   depart(all: boolean) { if (all && this.way.still && this.way.p === 0) return; this.told = false; this.over = 0; this.topic = -1; this.zoomed.to = 1; this.up.to = 0; this.face(); this.pace.poke(); this.oncue('close'); if (all) this.way.leave(); else this.way.zoom(1.12) }
   private face() { this.homing = true; this.vYaw = this.vPitch = 0; this.goYaw = Math.round(this.yaw / (2 * Math.PI)) * 2 * Math.PI; this.goPitch = PITCH }
   explode(to: 0 | 1) {
-    // The face of 守汐 makes its own noise when it moves.
+    // The face of 刁爷 makes its own noise when it moves.
     if (this.tree.apart.to !== to) { this.wave(ORIGIN, 0.8); if (this.tree.form === 'tree') this.oncue(to ? 'open' : 'close') }
     this.pace.poke(); this.tree.apart.w = 5.6; this.tree.apart.to = to; this.vm.x = this.vm.y = 0; if (!to) { this.mYaw.to = Math.round(this.mYaw.x / (2 * Math.PI)) * 2 * Math.PI; this.mPitch.to = 0 }
   }
@@ -420,14 +420,14 @@ export class Stage {
     this.fourth.v *= Math.exp(-dt * 7)
     const idle = this.calm ? 0 : dt, w = this.tree.u.uW.value
     w.x += this.fourth.v * dt; w.y += this.fourth.v * dt * 0.5
-    // Leaves turned through the fourth dimension come home to their twigs; around 守汐 they drift for ever.
+    // Leaves turned through the fourth dimension come home to their twigs; around 刁爷 they drift for ever.
     if (this.tree.form === 'suit') { w.x += idle * 0.03; w.y += idle * 0.018 } else w.multiplyScalar(Math.exp(-dt * 1.4))
 
     const u = this.tree.u
     u.uPulse.value += (this.energy - u.uPulse.value) * Math.min(1, dt * 7)
     if (this.begun && this.born < 1) { this.born = Math.min(1, this.born + dt * this.hurry / 4.2); this.pace.poke(800) }
     const p = this.travel(dt), grow = (x: number) => x * (1.35 - 0.35 * x) + 0.2 * smooth((x - 0.92) / 0.08)
-    // Around 守汐 the memories wait until the eye has come up to the face.
+    // Around 刁爷 the memories wait until the eye has come up to the face.
     const suit = this.tree.form === 'suit' && !!this.being, grown = flight.grown(p, suit)
     u.uGrow.value = grow(Math.min(this.born, grown))
     this.tree.group.visible = u.uGrow.value > 0.001
@@ -448,7 +448,7 @@ export class Stage {
     this.reach(now)
     this.tree.update(dt, this.calm ? 12 : this.time, this.calm, this.wants)
 
-    // 守汐 is not carried through the air: it gathers at the shore, whole, and the eye then goes up to its face.
+    // 刁爷 is not carried through the air: it gathers at the shore, whole, and the eye then goes up to its face.
     this.planet.seeded = !suit; if (!suit) this.planet.u.uWet.value = here
     if (suit) {
       const s = this.being!, there = p > flight.stands

@@ -1,6 +1,6 @@
 import { hash } from './spring.ts'
 
-/** The figure of 守汐 as plain mathematics: how far a place is from its skin. Nothing is downloaded, the browser grows it in a moment.
+/** The figure of 刁爷 as plain mathematics: how far a place is from its skin. Nothing is downloaded, the browser grows it in a moment.
  *  Units of the model: the head is about 1.1 wide around the origin, looking at +z; the falling light ends at `HEM`. */
 export type Field = (x: number, y: number, z: number) => number
 export interface Skin { pos: Float32Array; normal: Float32Array; /** 1 in the open, less where the light does not get to. */ open: Float32Array; index: Uint32Array }

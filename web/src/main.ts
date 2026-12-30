@@ -110,7 +110,7 @@ async function wear(f: Form) {
     document.getElementById('sky')!.setAttribute('aria-label', f === 'suit' ? `${FIGURE}与记忆` : '记忆树')
   }
   worn = f; draw(f); guide()
-  // 守汐 may take a moment to grow: only the last choice is remembered.
+  // 刁爷 may take a moment to grow: only the last choice is remembered.
   try { await sky.setForm(f); if (worn === f) localStorage.setItem('form', f) } catch (e) { if (worn === f) { worn = 'tree'; draw('tree'); guide() } throw e }
 }
 const backBtn = h('button', { type: 'button', class: 'ghost face', title: '回到星球（P）', 'aria-keyshortcuts': 'P', onclick: () => machine.send({ t: 'depart', by: 'ui' }) }, '回到星球')
@@ -202,7 +202,7 @@ const shell = [topics.box, future.lights.box, h('header', { class: 'top' }, h('d
 sky.blocks = [tip, talk]
 if (DEMO) {                                        // speech needs the local backend
   callBtn.hidden = mic.hidden = voiceBtn.hidden = true
-  const note = h('p', { class: 'demo-note' }, '体验版 · 人物与内容均为虚构', h('a', { href: 'https://github.com/diaojz/jarvis#readme', target: '_blank', rel: 'noopener' }, '安装到自己的电脑'))
+  const note = h('p', { class: 'demo-note' }, '体验版 · 人物与内容均为虚构', h('a', { href: 'https://github.com/diaojz/jarvis#readme', target: '_blank', rel: 'noopener' }, `装到自己的电脑，和${FUTURE}对话`))
   shell.push(note); sky.blocks.push(note)
 }
 const hands: Hands = new Hands(video, r => pointer.take(r), s => { if (camState.textContent !== s) camState.textContent = s })

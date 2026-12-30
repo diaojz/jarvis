@@ -21,7 +21,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const LAMP = new THREE.Color(0.09, 0.58, 1.0)
 
 /** All memories of one person, where they are, and which of them are lit. In the shape of a tree the drawing is done by Ginkgo;
- *  around 守汐 it is done here. Either way a memory is found, touched and marked in the same manner. */
+ *  around 刁爷 it is done here. Either way a memory is found, touched and marked in the same manner. */
 export class Tree {
   readonly group = new THREE.Group()
   readonly u = {
@@ -147,7 +147,7 @@ void main(){ vec2 p=gl_PointCoord*2.0-1.0; float d=length(p), a=atan(p.y,p.x); i
   }
   private get host() { return { u: this.u, material: this.material.bind(this), put: this.put.bind(this), strips: this.strips.bind(this) } }
 
-  /** Around 守汐: topics stand in a wide ring, higher behind the head, where the helmet would hide them. Their order follows the data's own layout. */
+  /** Around 刁爷: topics stand in a wide ring, higher behind the head, where the helmet would hide them. Their order follows the data's own layout. */
   private layout() {
     const cs = this.data.clusters, K = cs.length, total = cs.reduce((n, c) => n + c.count, 0) || 1
     this.homes = (K ? cs : Array(6).fill(0)).map(() => V()); this.sizes = K ? cs.map(c => Math.min(0.6, 0.32 + 0.82 * Math.sqrt(c.count / total))) : Array(6).fill(0.5)
@@ -345,7 +345,7 @@ void main(){ float k=fract(position.y+uTime*0.008*(0.5+seed)); vec3 p=vec3(posit
       'uniform vec3 uHue; varying float vA,vB; void main(){ float d=length(gl_PointCoord-0.5)*2.0; gl_FragColor=vec4(mix(uHue,vec3(1.0),0.35)*vA*smoothstep(1.0,mix(0.0,0.7,vB),d),1.0); }')), 4)
   }
 
-  /** Under 守汐 one stalk per month, as tall as that month is full, left is earlier. Under the tree, rings on the water. */
+  /** Under 刁爷 one stalk per month, as tall as that month is full, left is earlier. Under the tree, rings on the water. */
   months(m: [string, number][]) { this.monthsData = m; this.buildPosts() }
   private buildPosts() {
     if (this.posts) { this.group.remove(this.posts); this.posts.geometry.dispose(); (this.posts.material as THREE.Material).dispose(); if (this.posts instanceof THREE.InstancedMesh) this.posts.dispose(); this.posts = null }

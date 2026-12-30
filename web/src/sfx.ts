@@ -1,5 +1,5 @@
 /** Every sound is made here from oscillators and noise: nothing is sampled, nothing is downloaded.
- *  守汐 is glass, porcelain and breath. The tree is breath, wood and bells, always in one pentatonic scale. */
+ *  刁爷 is glass, porcelain and breath. The tree is breath, wood and bells, always in one pentatonic scale. */
 export type Cue = 'assemble' | 'power' | 'visor-up' | 'visor-down' | 'blip' | 'scan'
   | 'lock' | 'pinch' | 'grab'
   | 'fall' | 'grow' | 'bloom' | 'open' | 'close' | 'bell' | 'recall'

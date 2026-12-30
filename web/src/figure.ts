@@ -2,5 +2,5 @@
  *  The condition is written out each time, so that the bundler drops the name itself and not only its use. */
 const figure = import.meta.env.PROD && import.meta.env.MODE === 'demo' ? '' : import.meta.env.VITE_FIGURE as string | undefined
 const future = import.meta.env.PROD && import.meta.env.MODE === 'demo' ? '' : import.meta.env.VITE_FUTURE as string | undefined
-export const FIGURE = figure?.trim() || '守汐'
-export const FUTURE = future?.trim() || '2030'
+export const FIGURE = figure?.trim() || '刁爷'
+export const FUTURE = future?.trim() || '刁神'
