@@ -33,7 +33,7 @@ export function holoCard(o: { code: string; title: string; facts: [string, strin
   if (o.media) body.append(h('div', { class: 'specimen', style: at(facts.length) }, o.media))
   body.append(text)
   let finish = () => {}
-  setTimeout(() => { if (d.isConnected) finish = typeOut(text, o.text) }, still() ? 0 : 300 + (facts.length + (o.media ? 3 : 0)) * step)
+  setTimeout(() => { if (d.open) finish = typeOut(text, o.text) }, still() ? 0 : 300 + (facts.length + (o.media ? 3 : 0)) * step)
   text.addEventListener('click', () => finish())
   return d
 }

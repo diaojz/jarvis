@@ -1,4 +1,4 @@
-import { h, toast } from './dom'
+import { h, outside, raise, toast } from './dom'
 import type { Reading } from './gesture'
 import { Glide } from './glide'
 import { same } from './machine'
@@ -44,7 +44,7 @@ export class HandPointer {
   constructor(private sky: Stage, private machine: Machine, private hand: { cancel(): void; firm(k: number): void; cost: number }) {
     document.body.append(this.el)
     // A dialog lies above everything else, so the cursor has to climb on top of it again.
-    addEventListener('jarvis:modal', () => { if (!this.el.hidden) this.raise() })
+    addEventListener('jarvis:modal', () => { if (!this.el.hidden) raise(this.el) })
     // Whoever takes the mouse or types does not mean what their hand does meanwhile.
     const busy = () => { this.quiet = performance.now() + 700 }
     addEventListener('pointermove', e => { if (e.isTrusted && e.pointerType === 'mouse' && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) busy() })
@@ -91,7 +91,7 @@ export class HandPointer {
     if (this.ends && Math.hypot(at[0].x - this.ends[0].x, at[0].y - this.ends[0].y) > Math.hypot(at[1].x - this.ends[0].x, at[1].y - this.ends[0].y)) at.reverse()
     const fresh = !this.ends; this.ends ??= [new Glide(), new Glide()]
     this.ends.forEach((g, i) => fresh ? g.jump(at[i].x, at[i].y, t) : g.aim(at[i].x, at[i].y, t, !lost))
-    if (this.el.hidden) { this.el.hidden = false; this.raise() }
+    if (this.el.hidden) { this.el.hidden = false; raise(this.el) }
     this.run()
   }
 
@@ -151,16 +151,14 @@ export class HandPointer {
     }
     if (scene) return this.machine.send({ t: 'select', by: 'hand', at })
     const d = el?.closest('dialog')
-    if (!d) return
-    const b = d.getBoundingClientRect(), { x, y } = this.to
-    if (x < b.left || x > b.right || y < b.top || y > b.bottom) d.close()          // beside it, as with the mouse
+    if (d && outside(d, this.to.x, this.to.y)) d.close()          // as with the mouse
   }
 
   private show(r: Reading) {
     this.to = { x: r.cursor!.x * innerWidth, y: r.cursor!.y * innerHeight }
     const t = performance.now()
     this.now.aim(this.to.x, this.to.y, t, r.mode !== 'pinch' && !r.lost)
-    if (this.el.hidden) { this.now.jump(this.to.x, this.to.y, t); this.el.hidden = false; this.raise() }
+    if (this.el.hidden) { this.now.jump(this.to.x, this.to.y, t); this.el.hidden = false; raise(this.el) }
     this.ondid('move')
     this.el.style.setProperty('--q', r.squeeze.toFixed(2))
     const c = this.dot.classList; c.toggle('on', !!(this.over.ctl || this.over.at)); c.toggle('held', r.mode !== 'point'); c.toggle('lost', r.lost)
@@ -182,7 +180,6 @@ export class HandPointer {
     this.beam.hidden = n < 24; this.beam.classList.toggle('two', !!this.ends)
     if (n >= 24) { this.beam.style.width = n.toFixed(1) + 'px'; this.beam.style.transform = `translate(${a!.x.toFixed(1)}px,${a!.y.toFixed(1)}px) rotate(${Math.atan2(b!.y - a!.y, b!.x - a!.x).toFixed(4)}rad)` }
   }
-  private raise() { if (!this.el.showPopover) return; if (this.el.matches(':popover-open')) this.el.hidePopover(); this.el.showPopover() }
 
   private run() { if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame) } }
   private frame = (t: number) => {

@@ -10,9 +10,17 @@
   --bad: hsl(8 85% 74%);
   --gold: hsl(38 92% 64%);
   --cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  /* Two speeds: answers to the pointer, and things that come and go. Slower ones belong to the scene: the voyage, a memory under analysis, the voice of 2030. */
+  --quick: .15s;
+  --move: .22s;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --answer: background var(--quick), border-color var(--quick), color var(--quick), filter var(--quick);
+  --come: opacity var(--move) var(--ease), transform var(--move) var(--ease), display var(--move) allow-discrete, overlay var(--move) allow-discrete;
   color-scheme: dark;
   font: 15px/1.65 -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
 }
+/* z-index, back to front: 1 light and numbers over the scene, 2 names and the conversation, 3 menus, 4 the drawer, 5 the tip, 9 the drop hint.
+   Dialogs, messages and the hand lie above all that in the browser's top layer, in this order (dom.ts, pointer.ts). Their own numbers only count where a browser has no such layer, or drops a closing dialog out of it. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
@@ -31,21 +39,29 @@ body::before { content: ""; position: fixed; inset: 0; z-index: 1; pointer-event
 #sky.aim { cursor: pointer; }
 
 button, input, textarea, select { font: inherit; color: inherit; }
-button { border: 1px solid transparent; border-radius: 8px; padding: 6px 14px; background: var(--accent); color: var(--ink); cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, opacity .15s; }
-button:hover { background: hsl(var(--hue) 80% 78%); }
+button { border: 1px solid transparent; border-radius: 8px; padding: 6px 14px; background: var(--accent); color: var(--ink); cursor: pointer; white-space: nowrap; transition: var(--answer), opacity var(--quick); }
+button:hover:where(:not(:disabled)) { background: hsl(var(--hue) 80% 78%); }
+button:hover:where(nav *, .ghost):where([aria-pressed=true]) { filter: brightness(1.2); }   /* what is on can be switched off */
+/* Pressing shows at once, letting go fades. */
+button:active:where(:not(:disabled)) { filter: brightness(.78); transition-duration: 0s; }
 button:disabled { opacity: .45; cursor: default; }
 button.ghost { background: transparent; color: var(--text); border-color: var(--line); }
 button.ghost:hover:not(:disabled) { border-color: var(--accent); }
 button.ghost[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
 button.danger { background: transparent; color: var(--bad); border-color: currentColor; }
-button.danger:hover { background: hsl(8 60% 50% / .15); }
+button.danger:hover:where(:not(:disabled)) { background: hsl(8 60% 50% / .15); }
 button.live { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 calc(var(--level, 0) * 10px) hsl(var(--hue) 75% 70% / .25); }
-input:not([type=range], [type=checkbox]), textarea, select { width: 100%; min-width: 0; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: hsl(var(--hue) 25% 4% / .7); }
+input:not([type=range], [type=checkbox]), textarea, select { width: 100%; min-width: 0; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: hsl(var(--hue) 25% 4% / .7); transition: border-color var(--quick); }
+:is(input, textarea, select):hover:where(:not(:disabled)) { border-color: hsl(var(--hue) 30% 65% / .42); }
+:is(input, textarea, select):focus-visible { border-color: var(--accent); }
 textarea { resize: vertical; display: block; }
 select { appearance: none; padding-right: 48px !important; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a9b8bb' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 28px center; }
 input[type=range], input[type=checkbox], progress { accent-color: var(--accent); }
 input[type=range] { width: 100%; }
 ::placeholder { color: hsl(var(--hue) 10% 58%); }
+summary { cursor: pointer; }
+a, summary { transition: var(--answer); }
+summary:hover { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 progress { width: 100%; height: 4px; appearance: none; border: 0; border-radius: 2px; overflow: hidden; background: var(--line); display: block; }
 progress::-webkit-progress-bar { background: var(--line); }
@@ -62,7 +78,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 code { font: 12px ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
 
 #labels { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
-#labels button { position: fixed; left: 0; top: 0; padding: 2px 8px; background: none; border: 0; color: var(--text); font-size: 13px; text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg); opacity: .85; transition: opacity .3s, color .2s, visibility .3s; will-change: transform; pointer-events: auto; }
+#labels button { position: fixed; left: 0; top: 0; padding: 2px 8px; background: none; border: 0; color: var(--text); font-size: 13px; text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg); opacity: .85; transition: var(--answer), opacity .3s, visibility .3s; will-change: transform; pointer-events: auto; }
 #labels button:hover, #labels button.near { color: var(--accent); opacity: 1; }
 #labels button.off { opacity: 0; visibility: hidden; pointer-events: none; }   /* hidden too, or a screen reader still finds it */
 #labels button.isle { color: var(--text); font-size: 12px; letter-spacing: .06em; padding: 1px 10px; border-radius: 999px; background: hsl(var(--hue) 40% 4% / .5); }
@@ -119,8 +135,8 @@ code { font: 12px ui-monospace, monospace; overflow-wrap: anywhere; user-select:
 .who:hover { background: none; color: var(--accent); }
 .facts { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
 .llm { padding: 4px 0; background: none; border: 0; color: var(--dim); font-size: 13px; }
-.llm:hover { background: none; color: var(--text); }
 .llm.bad { color: var(--bad); }
+.llm:hover { background: none; color: var(--text); }
 .find { display: flex; align-items: center; gap: 28px; padding: 8px 10px 8px 14px; background: var(--panel); color: var(--dim); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; white-space: nowrap; }
 .find:hover { background: var(--panel); color: var(--text); border-color: var(--accent); }
 .top .face { padding: 7px 12px; font-size: 14px; background: var(--panel); white-space: nowrap; }
@@ -136,8 +152,6 @@ nav button[aria-pressed=true] { color: var(--accent); border-left-color: var(--g
 
 .talk { position: fixed; right: 30px; bottom: 34px; top: 172px; width: 384px; transform: perspective(1400px) rotateY(-4deg); transform-origin: right center; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; pointer-events: none; z-index: 2; }
 .talk > * { pointer-events: auto; }
-.talk { animation: in-right .22s ease-out; }
-@keyframes in-right { from { opacity: 0; transform: perspective(1400px) translateX(18px) rotateY(-12deg); } }
 /* The left menu, mirrored. */
 .talk-tab { position: fixed; right: 26px; top: 50%; transform: translateY(-50%); padding: 9px 16px 9px 14px; background: transparent; color: var(--dim); border: 0; border-right: 2px solid var(--line); border-radius: 0; z-index: 3; }
 .talk-tab:hover { background: transparent; color: var(--text); }
@@ -153,17 +167,18 @@ nav button[aria-pressed=true] { color: var(--accent); border-left-color: var(--g
 .composer { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px; clip-path: var(--cut); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 64px 2px no-repeat, linear-gradient(var(--gold), var(--gold)) 100% 100% / 40px 2px no-repeat, var(--panel); }
 .composer textarea { resize: none; border: 0; background: none; padding: 2px 4px; }
 .composer textarea:focus-visible { outline: 0; }
-.composer { transition: background-size .25s; }
+.composer { transition: background-size var(--move) var(--ease); }
 .composer:focus-within { background-size: 100% 2px, 100% 2px, auto; }
 .composer .row { gap: 5px; }
 .composer .ghost { padding: 4px 7px; font-size: 13px; }
-.clear { margin-left: auto; border-color: transparent !important; color: var(--dim) !important; }
+.clear { margin-left: auto; border-color: transparent !important; }
+.clear:not(:hover) { color: var(--dim); }
 .modes { display: flex; min-width: 0; }
 .modes button { padding: 3px 10px; font-size: 13px; background: transparent; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+.modes button:hover { color: var(--text); }
 .modes button[aria-pressed=true] { color: var(--accent); background: hsl(var(--hue) 40% 50% / .16); }
 
-.drawer { position: fixed; top: 124px; left: 122px; bottom: 34px; width: 384px; display: flex; flex-direction: column; clip-path: var(--cut); background: linear-gradient(var(--accent), var(--accent)) 14px 0 / 90px 2px no-repeat, var(--panel); transform: perspective(1400px) rotateY(4deg); transform-origin: left center; z-index: 4; animation: in .22s ease-out; }
-@keyframes in { from { opacity: 0; transform: perspective(1400px) translateX(-18px) rotateY(12deg); } }
+.drawer { position: fixed; top: 124px; left: 122px; bottom: 34px; width: 384px; display: flex; flex-direction: column; clip-path: var(--cut); background: linear-gradient(var(--accent), var(--accent)) 14px 0 / 90px 2px no-repeat, var(--panel); transform: perspective(1400px) rotateY(4deg); transform-origin: left center; z-index: 4; }
 .drawer > header, dialog > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .drawer > header { padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); }
 .drawer .body { flex: 1; overflow-y: auto; padding: 16px 18px 24px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -171,7 +186,8 @@ nav button[aria-pressed=true] { color: var(--accent); border-left-color: var(--g
 .panel > .danger { align-self: flex-start; }
 .panel > *, .list > *, .jobs > *, .docs > * { flex-shrink: 0; }
 .handoff .row button { flex: none; }
-.handoff summary { cursor: pointer; font-size: 13px; color: var(--dim); }
+.handoff summary { font-size: 13px; }
+.handoff summary:not(:hover) { color: var(--dim); }
 .handoff details textarea { margin-top: 8px; font-size: 13px; }
 .drop { display: flex; flex-direction: column; gap: 2px; padding: 24px 12px; white-space: normal; background: transparent; color: var(--text); border: 1px dashed hsl(var(--hue) 40% 60% / .5); }
 .drop:hover { background: hsl(var(--hue) 40% 50% / .1); }
@@ -184,18 +200,18 @@ nav button[aria-pressed=true] { color: var(--accent); border-left-color: var(--g
 .job.failed .step { color: var(--bad); }
 .doc button, .doc .get { grid-column: 3; grid-row: 1 / 3; padding: 2px 10px; font-size: 13px; }
 .doc .get { grid-column: 2; color: var(--accent); }
+.doc .get:hover { color: hsl(var(--hue) 80% 78%); }
 .auto { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .auto code { overflow-wrap: anywhere; }
 nav button.alert::after { content: ' !'; color: var(--bad); font-weight: 700; }
 .leaves { padding: 8px 0; border-bottom: 1px solid var(--line); }
-.leaves summary { cursor: pointer; }
 .leaves summary .step { display: block; }
 .leaves .doc { padding-left: 14px; }
 .leaves .doc:last-child { border-bottom: 0; }
 .said { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .said:hover { background: none; color: var(--accent); }
 .doc button.said { grid-column: 1; grid-row: auto; padding: 0; font-size: inherit; }
-.grown { flex: none; max-height: 168px; overflow-y: auto; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); font-size: 14px; animation: fade .4s; }
+.grown { flex: none; max-height: 168px; overflow-y: auto; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); font-size: 14px; animation: fade var(--move); }
 .grown header, .grown p { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; }
 .grown header { color: var(--dim); font-size: 13px; }
 .grown p { padding: 2px 0; }
@@ -210,7 +226,7 @@ nav button.alert::after { content: ' !'; color: var(--bad); font-weight: 700; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { padding: 12px 0; color: var(--dim); display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .memory, .person { display: block; width: 100%; text-align: left; white-space: normal; background: transparent; color: var(--text); border-color: var(--line); padding: 10px 12px; }
-.memory:hover, .person:hover { background: hsl(var(--hue) 40% 50% / .1); border-color: hsl(var(--hue) 50% 60% / .5); }
+:is(.memory, .person):hover:where(:not(:disabled)) { background: hsl(var(--hue) 40% 50% / .1); border-color: hsl(var(--hue) 50% 60% / .5); }
 .memory img { width: 100%; height: 130px; object-fit: cover; border-radius: 6px; display: block; margin-bottom: 8px; }
 .memory .meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; font-size: 14px; }
@@ -219,22 +235,22 @@ nav button.alert::after { content: ' !'; color: var(--bad); font-weight: 700; }
 .person[aria-current] { border-color: var(--accent); }
 .bars { display: flex; height: 92px; gap: 1px; align-items: stretch; }
 .bars button { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 2px; background: none; display: flex; align-items: flex-end; }
-.bars i { display: block; width: 100%; border-radius: 2px 2px 0 0; background: hsl(var(--hue) 35% 50% / .6); }
+.bars i { transition: background var(--quick); display: block; width: 100%; border-radius: 2px 2px 0 0; background: hsl(var(--hue) 35% 50% / .6); }
 .bars button:hover i, .bars button[aria-pressed=true] i { background: var(--accent); }
 .summary { font-size: 16px; }
 .claims { padding-left: 18px; }
 .claims li { margin-bottom: 4px; }
 .question { border-bottom: 1px solid var(--line); padding: 8px 0; }
-.question summary { cursor: pointer; }
-.question.done summary { color: var(--dim); }
+.question.done summary:not(:hover) { color: var(--dim); }
 .question.done summary::after { content: " 已回答"; color: var(--accent); font-size: 13px; }
 .question textarea, .question .row { margin-top: 8px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field > span { font-size: 13px; color: var(--dim); }
 .check { display: flex; gap: 8px; align-items: center; }
 
-dialog { width: min(560px, calc(100vw - 32px)); max-height: 82vh; padding: 18px 20px 20px; color: var(--text); background: hsl(var(--hue) 22% 9%); border: 1px solid var(--line); border-radius: 14px; overflow-y: auto; }
-dialog[open] { display: flex; flex-direction: column; gap: 12px; }
+/* Browsers hold a dialog in place only while it is open. The first four last until it has left. */
+dialog { position: fixed; inset: 0; max-width: none; flex-direction: column; gap: 12px; z-index: 10; width: min(560px, calc(100vw - 32px)); max-height: 82vh; padding: 18px 20px 20px; color: var(--text); background: hsl(var(--hue) 22% 9%); border: 1px solid var(--line); border-radius: 14px; overflow-y: auto; }
+dialog[open] { display: flex; }
 dialog > * { flex-shrink: 0; }
 dialog h2 { overflow-wrap: anywhere; }
 dialog::backdrop { background: hsl(var(--hue) 40% 3% / .6); }
@@ -248,9 +264,28 @@ dialog::backdrop { background: hsl(var(--hue) 40% 3% / .6); }
 .cam button { margin-top: 6px; padding: 3px 12px; font-size: 12px; }
 .cam video { width: 200px; max-width: 100%; margin: 0 auto; border-radius: 10px; transform: scaleX(-1); display: block; opacity: .8; }
 .dropping { position: fixed; inset: 12px; display: grid; place-items: center; font-size: 22px; border: 2px dashed var(--accent); border-radius: 16px; background: hsl(var(--hue) 30% 6% / .8); pointer-events: none; z-index: 9; }
-#toasts { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 20; pointer-events: none; }
+/* A popover, so that it can lie above dialogs; most of this undoes the look browsers give to one. */
+#toasts { position: fixed; inset: 20px 0 auto; width: auto; margin: 0; padding: 0; border: 0; background: none; color: var(--text); overflow: visible; display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 20; pointer-events: none; }
 .toast { padding: 8px 16px; border-radius: 10px; background: hsl(var(--hue) 25% 15%); border: 1px solid var(--line); max-width: min(520px, 90vw); overflow-wrap: anywhere; }
 .toast.bad { color: var(--bad); }
+
+/* ---- what comes and goes
+   One path both ways, and a change of mind turns it round half way. --out: where something stands while it is not there. */
+.drawer { --out: perspective(1400px) translateX(-18px) rotateY(12deg); }
+.talk { --out: perspective(1400px) translateX(18px) rotateY(-12deg); }
+.toast { --out: translateY(-8px); }
+dialog { --out: translateY(10px); }
+.drawer, dialog, dialog::backdrop { transition: var(--come); }
+.toast { transition: var(--come), margin var(--move) var(--ease); }
+:is(.drawer, .talk, .toast)[hidden], dialog:not([open]) { opacity: 0; transform: var(--out); pointer-events: none; }
+.tip, .cam, .dropping, .drawer .body > .panel { transition: opacity var(--quick), display var(--quick) allow-discrete; }
+:is(.tip, .cam, .dropping, .talk-tab)[hidden], dialog:not([open])::backdrop { opacity: 0; pointer-events: none; }
+.tip[hidden] { transition-duration: .08s; }   /* gone before the next one can come, see tooltip() */
+:is(.talk, .cam)[hidden] * { pointer-events: none; }
+@starting-style {
+  :is(.drawer, .talk, .toast):not([hidden]), dialog[open] { opacity: 0; transform: var(--out); }
+  :is(.tip, .cam, .dropping, .talk-tab):not([hidden]), .drawer .body > .panel, dialog[open]::backdrop { opacity: 0; }
+}
 .welcome { position: relative; z-index: 2; isolation: isolate; max-width: 480px; height: 100%; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 18px; overflow-y: auto; }
 .welcome::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 460px 420px at 50% 50%, rgb(2 8 14 / .82) 35%, transparent 100%); }
 .welcome h1 { font-size: 34px; line-height: 1.25; text-wrap: balance; }
@@ -273,8 +308,12 @@ dialog::backdrop { background: hsl(var(--hue) 40% 3% / .6); }
 .tip b { display: block; margin-top: 6px; color: var(--gold); font-weight: 600; }
 
 /* On the way from the planet to the tree nothing but the way matters. What is hidden cannot be reached with the keyboard either. */
-nav, .talk, .talk-tab, .forms, .find, .face, #hud, .demo-note, .top > div:first-child { transition: opacity .7s, visibility .7s; }
-.away :is(nav, .talk, .talk-tab, .forms, .face, .find, .demo-note), .away #hud { opacity: 0; visibility: hidden; }
+nav, .forms, .find, .face, #hud, .demo-note, .top > div:first-child { transition: var(--answer), opacity .7s, visibility .7s; }
+.away :is(nav, .forms, .face, .find, .demo-note), .away #hud { opacity: 0; visibility: hidden; }
+/* These two also come and go by themselves, which takes their opacity. The voyage has to use something else. */
+.talk { transition: var(--come), filter .7s, visibility .7s; }
+.talk-tab { transition: var(--answer), opacity var(--quick), display var(--quick) allow-discrete, filter .7s, visibility .7s; }
+.away :is(.talk, .talk-tab) { filter: opacity(0); visibility: hidden; }
 .away.away::before { opacity: 0; }
 .away .top { text-shadow: 0 0 10px rgb(1 4 8 / .95), 0 0 3px rgb(1 4 8 / .9); }
 .away .top :is(.facts, .llm) { color: #e4edf1; text-shadow: inherit; }
@@ -304,7 +343,9 @@ body::before { transition: opacity 1.2s; }
 .sources a { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .sources a:hover { color: var(--accent); }
 .sources a b { color: var(--gold); margin-right: 8px; }
-a.cite { display: inline-block; text-decoration: none; background: hsl(38 80% 50% / .2); color: var(--gold); }
+a.cite { display: inline-block; text-decoration: none; color: var(--gold); }
+a.cite:not(:hover) { background: hsl(38 80% 50% / .2); }
+a.cite:hover { background: hsl(38 80% 50% / .38); }
 .typing::after { content: ''; display: inline-block; width: 8px; height: 1em; margin-left: 3px; vertical-align: -2px; background: var(--accent); animation: blink .8s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes sweep { from { background-position: -70% 0; } to { background-position: 170% 0; } }
@@ -316,8 +357,9 @@ dialog.holo { width: min(620px, calc(100vw - 28px)); max-height: 80vh; margin: 9
     linear-gradient(var(--c), var(--c)) 0 100% / 26px 2px, linear-gradient(var(--c), var(--c)) 0 100% / 2px 26px, linear-gradient(var(--c), var(--c)) 100% 100% / 26px 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 26px,
     repeating-linear-gradient(hsl(var(--hue) 70% 70% / .035) 0 1px, transparent 1px 4px), linear-gradient(hsl(var(--hue) 45% 13% / .95), hsl(var(--hue) 40% 6% / .95));
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat;
-  animation: unfold .42s cubic-bezier(.2, .8, .2, 1); }
-dialog.holo::backdrop { background: radial-gradient(circle at 50% 40%, hsl(var(--hue) 50% 8% / .35), hsl(var(--hue) 40% 3% / .8)); animation: fade .3s; }
+  animation: unfold .42s var(--ease); }
+dialog.holo[open] { transition-property: none; }   /* it has its own way in, and leaves like the others */
+dialog.holo::backdrop { background: radial-gradient(circle at 50% 40%, hsl(var(--hue) 50% 8% / .35), hsl(var(--hue) 40% 3% / .8)); }
 /* One bright line runs down the card once, ahead of the words. */
 dialog.holo::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 90px; pointer-events: none; border-bottom: 1px solid var(--c); background: linear-gradient(transparent, hsl(var(--hue) 80% 65% / .16)); animation: scan 1.5s .2s ease-in both; }
 @keyframes unfold { 0% { clip-path: inset(0 50% calc(100% - 2px) 50%); } 45% { clip-path: inset(0 0 calc(100% - 2px) 0); } 100% { clip-path: inset(0); } }
@@ -354,13 +396,14 @@ dialog.holo::before { content: ''; position: absolute; left: 0; right: 0; top: 0
   .talk { left: 14px; right: 14px; bottom: max(16px, env(safe-area-inset-bottom)); top: 46%; width: auto; transform: none; }
   .talk-tab { right: 14px; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); transform: none; background: hsl(var(--hue) 28% 5% / .72); }
   .drawer { left: 14px; right: 14px; bottom: 16px; top: 172px; width: auto; transform: none; background: hsl(var(--hue) 22% 8%); }
+  .drawer, .talk { --out: translateY(14px); }   /* sheets at the lower edge here */
   #hud dl { display: none; }
   .hands-on .voyage { bottom: 24px; }
   .demo-note { bottom: auto; top: 164px; left: 12px; transform: none; }
   .cam { left: auto; right: 14px; bottom: 52%; transform: none; width: 120px; }
 }
 @media (pointer: coarse) { .talk button:not(.cite), .talk-tab { min-height: 38px; min-width: 44px; } }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
 
 .findings { display: flex; flex-direction: column; }
 .finding { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }

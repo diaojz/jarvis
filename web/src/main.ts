@@ -406,7 +406,7 @@ async function openMemory(id: number) {
   const pid = ctx.pid
   try {
     const m = await get<Memory>(`/p/${ctx.pid}/chunk/${id}`), src = `/api/p/${ctx.pid}/media/${m.doc}`, at = m.offset ? `#t=${m.offset}` : ''
-    if (document.querySelector('dialog.holo') || pid !== ctx.pid) return            // asked for twice, or the persona changed meanwhile
+    if (document.querySelector('dialog.holo[open]') || pid !== ctx.pid) return            // asked for twice, or the persona changed meanwhile
     const card = holoCard({
       code: `MEMORY ${String(m.id).padStart(6, '0')}`, title: m.title || '记忆', text: m.text,
       facts: [['类型', KIND[m.kind] ?? m.kind], ['时间', clock(m.ts)], ['人物', m.people.join('、')]],
@@ -629,10 +629,13 @@ async function upload(files: File[]) {
     if (pid === ctx.pid) await poll()
   }
 }
-const hasFiles = (e: DragEvent) => !!ctx.pid && !!e.dataTransfer?.types.includes('Files')
-addEventListener('dragover', e => { e.preventDefault(); dropHint.hidden = !hasFiles(e) })
+const hasFiles = (e: DragEvent) => !!ctx.pid && !machine.state.modal && !!e.dataTransfer?.types.includes('Files')
+/** With a dialog open the page behind it takes nothing. A file field in the dialog does, the browser's own way: a backup dropped there is to be restored, not read as a document. */
+const fieldTakes = (e: DragEvent) => machine.state.modal && e.target instanceof HTMLInputElement && e.target.type === 'file'
+addEventListener('dragover', e => { if (fieldTakes(e)) return; e.preventDefault(); if (machine.state.modal) e.dataTransfer!.dropEffect = 'none'; dropHint.hidden = !hasFiles(e) })
 addEventListener('dragleave', e => { if (!e.relatedTarget) dropHint.hidden = true })
 addEventListener('drop', e => {
+  if (fieldTakes(e)) return
   e.preventDefault(); dropHint.hidden = true
   if (!hasFiles(e)) return
   const items = [...e.dataTransfer!.items].filter(i => i.kind === 'file')

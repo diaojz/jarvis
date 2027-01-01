@@ -1,13 +1,15 @@
 /* The voice of 2030: the same conversation, the same tree, with mist around it. */
 .veil { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
-.fogs { position: fixed; inset: 0; z-index: 2; pointer-events: none; transition: opacity .5s; }
+.fogs { position: fixed; inset: 0; z-index: 2; pointer-events: none; transition: opacity .5s, visibility .5s; }
 .fogs.off { opacity: 0; visibility: hidden; }
 .fogs .fog { position: absolute; left: 0; top: 0; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; pointer-events: auto; cursor: pointer; }
-.fogs .fog span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: #eef3f5; text-shadow: 0 0 10px #02060a, 0 0 4px #02060a; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.fogs .fog span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: #eef3f5; text-shadow: 0 0 10px #02060a, 0 0 4px #02060a; opacity: 0; transition: opacity var(--quick); pointer-events: none; }
+.fogs.off .fog { pointer-events: none; }   /* not to be hit while it fades */
 .fogs .fog:is(:hover, :focus-visible) { z-index: 1; }
 .fogs .fog:is(:hover, :focus-visible) span { opacity: 1; }
 .insight { font-family: "Songti SC", "Noto Serif CJK SC", serif; font-size: 18px; line-height: 1.7; }
 dialog.lamp { margin: auto 6vw auto auto; width: min(400px, calc(100vw - 32px)); }
+@media (max-width: 480px) { dialog.lamp { margin: auto; } }   /* no side left to stand at */
 dialog.lamp .row { flex-wrap: wrap; }
 dialog.lamp::backdrop { background: none; }
 .froms { display: flex; flex-wrap: wrap; gap: 6px; }
