@@ -19,7 +19,8 @@ LOCAL = {"127.0.0.1", "localhost", "[::1]"}
 def warm():
     try:
         embed.query("预热")
-        embed.rerank("预热", ["预热"])
+        if embed.can_rank():
+            embed.rerank("预热", ["预热"])
         s = config.load()
         if not config.relay_speech(s):
             media.warm()
@@ -32,7 +33,8 @@ def warm():
     except Exception as e:
         print("预热跳过：", e)
     try:
-        embed.on_gpu()                                # last: everything answers without it, only slower
+        if embed.can_rank():
+            embed.on_gpu()                            # last: everything answers without it, only slower
     except Exception as e:
         print("重排留在 CPU 上：", e)
 

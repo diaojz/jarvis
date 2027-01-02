@@ -1,5 +1,5 @@
 """Speech, picture and video understanding. Only live speech may use the relay; imported files stay on this machine."""
-import base64, io, json, re, subprocess, sys, threading
+import base64, importlib.util, io, json, os, re, subprocess, sys, threading
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -34,7 +34,15 @@ def probe(p: Path) -> dict:
             "audio": any(s["codec_type"] == "audio" for s in d.get("streams", []))}
 
 
+def has_whisper(repo: str) -> bool:
+    """The package and its model are both here: recording something must not start a download of 1.6 GB."""
+    return importlib.util.find_spec("mlx_whisper") is not None and (
+        Path(repo).exists() or any((Path(os.environ["HF_HOME"]) / "hub" / ("models--" + repo.replace("/", "--")) / "snapshots").glob("*/*")))
+
+
 def _transcribe(pcm, repo, prompt):
+    if not has_whisper(repo):
+        raise SpeechError("还没安装本机语音识别，请运行 ./jarvis setup voice（约 6 GB），或在设置里改用云端语音")
     import mlx_whisper
     config.ahead(False)                            # a file that is being imported can wait
     return mlx_whisper.transcribe(pcm, path_or_hf_repo=repo, initial_prompt=prompt,
@@ -65,9 +73,9 @@ def warm():
             return _asr.submit(_listen, np.zeros(16000, np.float32), ()).result()
         except Exception as e:
             print("快速语音识别没有启动，改用 Whisper：", type(e).__name__, e)
-    if MAC:
+    if MAC and has_whisper(repo := config.load()["whisper"]):
         import numpy as np
-        _asr.submit(_transcribe, np.zeros(16000, np.float32), config.load()["whisper"], None).result()
+        _asr.submit(_transcribe, np.zeros(16000, np.float32), repo, None).result()
 
 
 def _pcm(p: Path):

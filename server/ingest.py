@@ -47,8 +47,41 @@ def _worker():
 
 
 def start():
+    try:
+        resume()
+    except Exception:                                   # one broken vault must not keep the others from starting
+        traceback.print_exc()
     threading.Thread(target=_worker, daemon=True, name="ingest").start()
     threading.Thread(target=_inbox, daemon=True, name="inbox").start()
+
+
+def _reading(v, doc: int, on: bool):
+    """A document whose words are still being taken in. The mark outlives a crash, so half a file never passes for a whole one."""
+    with v.tx() as db:
+        db.execute("UPDATE docs SET meta=" + ("json_set(coalesce(meta,'{}'),'$.reading',1)" if on else "json_remove(coalesce(meta,'{}'),'$.reading')") + " WHERE id=?", (doc,))
+
+
+def resume():
+    """Files that were being read when JARVIS stopped are read again, from the original that was stored first."""
+    for p in store.personas():
+        try:
+            v = store.vault(p["id"])
+            rows = v.db.execute("SELECT id,sha,title,file FROM docs WHERE json_extract(meta,'$.reading')=1 AND file IS NOT NULL").fetchall()
+        except Exception:
+            traceback.print_exc()
+            continue
+        for r in rows:
+            path = v.asset("files", r["file"])
+            if path and path.exists():
+                job(p["id"], r["title"], lambda v, j, r=dict(r), path=path: _again(v, j, r["id"], path, r["sha"], r["title"]))
+
+
+def _again(v, j, doc, path, sha, name):
+    now = v.db.execute("SELECT json_extract(meta,'$.reading') FROM docs WHERE id=?", (doc,)).fetchone()
+    if not now or not now[0]:                           # deleted, or imported again in the meantime
+        j["state"], j["step"] = "skipped", "已经处理过了"
+        return
+    _take(v, j, doc, path, path.suffix.lower(), sha, name)
 
 
 def public(j):
@@ -107,11 +140,11 @@ def import_file(v: store.Vault, j: dict, path: Path, name: str, private=False, i
     readable = ext in parsers.SUPPORTED - {".zip"}
     with path.open("rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
-    old = v.db.execute("SELECT id,chunks,file FROM docs WHERE sha=?", (sha,)).fetchone()
+    old = v.db.execute("SELECT id,chunks,file,json_extract(meta,'$.reading') AS half FROM docs WHERE sha=?", (sha,)).fetchone()
     owned = bool(old and private and _own(v, old["id"]))     # first of all: whatever comes next, it is private from here on
     if owned and v.kv("portrait"):
         j["warnings"].append(f"{name}：以前生成的画像可能用到过它，请重新提炼一次画像"[:200])
-    if old and old["file"] and (old["chunks"] or not readable):
+    if old and old["file"] and not old["half"] and (old["chunks"] or not readable):
         j["state"], j["step"] = ("done", "内容早就导入过，这次改成了只留本机") if owned else ("skipped", "内容完全相同，已跳过")
         return
     stored = _original(v, path, sha)
@@ -119,21 +152,31 @@ def import_file(v: store.Vault, j: dict, path: Path, name: str, private=False, i
         doc = old["id"]
         with v.tx() as db:
             db.execute("UPDATE docs SET file=? WHERE id=?", (stored, doc))
-        if old["chunks"]:
+        if old["chunks"] and not old["half"]:
             j["state"], j["step"] = "done", "这份资料早就导入过，这次补存了原件"
             return
     else:
         doc = v.add_doc(sha=sha, title=name, kind="file", source=ext[1:] or "file", file=stored, meta={"tier": "local"} if private else None)
+    _take(v, j, doc, path, ext, sha, name, why, readable)
+
+
+def _take(v, j, doc, path, ext, sha, name, why="", readable=True):
     if readable:
+        _reading(v, doc, True)
         try:
+            if v.db.execute("SELECT (SELECT count(*) FROM chunks WHERE doc_id=?)+(SELECT count(*) FROM messages WHERE doc_id=?)", (doc, doc)).fetchone()[0]:
+                v.delete_doc(doc, keep=True)            # the half that was read before it was interrupted
             _read(v, j, doc, path, ext, sha)
+            _reading(v, doc, False)
             return
         except parsers.Unsupported as e:
             why = str(e)
             v.delete_doc(doc, keep=True)
+            _reading(v, doc, False)
         except Exception as e:
             traceback.print_exc()
             v.delete_doc(doc, keep=True)
+            _reading(v, doc, False)
             j["kept"] += 1
             raise Unread(f"原件已保存，但读取内容时出错，再导入一次会重试：{e}"[:300]) from e
     j["kept"] += 1

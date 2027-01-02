@@ -23,6 +23,7 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "VAULTS", tmp_path / "vaults")
     monkeypatch.setattr(embed, "passages", lambda ts: np.stack([_vec(t) for t in ts]))
     monkeypatch.setattr(embed, "query", _vec)
+    monkeypatch.setattr(embed, "can_rank", lambda: True)
     monkeypatch.setattr(embed, "rerank", lambda q, ts: [float(_vec(q) @ _vec(t)) for t in ts])
     monkeypatch.setattr(api, "warm", lambda: None)
     monkeypatch.setattr(tts, "VOX", tmp_path / "vox")

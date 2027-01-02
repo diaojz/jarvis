@@ -8,7 +8,9 @@ KIN = set("我 本人 自己 爸爸 妈妈 爸 妈 老爸 老妈 父亲 母亲 �
 NUMBERS = re.compile(r"(?<![A-Za-z0-9._+-])[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"                                  # mail
                      r"|(?<![\dA-Za-z])\d{17}[\dXx](?![\dA-Za-z])"                      # identity card
                      r"|(?<![\d.])(?:\+?86[- ]?)?1[3-9]\d[- ]?\d{4}[- ]?\d{4}(?!\d)"    # mobile
-                     r"|(?<![\d.-])0\d{2,3}-\d{7,8}(?!\d)"                              # telephone
+                     r"|(?<![\d.-])0\d{2,3}[- ]?\d{7,8}(?!\d)"                          # telephone
+                     r"|[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-Z][·• ]?[A-Z0-9]{5,6}(?![A-Za-z0-9])"   # licence plate
+                     r"|(?<![A-Za-z0-9])[EG]\d{8}(?!\d)|(?<![A-Za-z0-9])wxid_[A-Za-z0-9_-]{5,}|QQ[号 :：]{0,3}\d{5,11}(?!\d)"   # passport, WeChat, QQ
                      r"|(?<![\d.])(?:\d{4}[ -]){3,4}\d{1,7}(?!\d)|(?<![\d.])\d{15,19}(?!\d)"   # bank card
                      r"|(?<![A-Za-z0-9])(?:sk|ghp|gho|xox[bp]|AKIA)[-_A-Za-z0-9]{12,}")        # keys
 MARK = re.compile(r"(人物|号码)(\d+)(乙?)")

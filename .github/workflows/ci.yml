@@ -7,11 +7,15 @@ permissions:
   contents: read
 jobs:
   server:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --python 3.12 --default-index https://pypi.org/simple
+      - run: uv sync --python 3.12 --default-index https://pypi.org/simple ${{ runner.os == 'macOS' && '--extra voice' || '' }}
       - run: .venv/bin/pytest -q
   web:
     runs-on: ubuntu-latest
@@ -26,3 +30,24 @@ jobs:
       - run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=always
       - run: npm run build
       - run: npm test
+  # 照 README 从零装一遍，再从空目录走到「有原话作证的回答」
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 安装
+        run: time ./jarvis setup --official
+      - name: 安装没有改动任何入库文件
+        run: git diff --exit-code
+      - run: ./jarvis doctor
+      - run: .venv/bin/python scripts/smoke.py --rounds 3

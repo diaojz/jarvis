@@ -442,8 +442,6 @@ dependencies = [
     { name = "fastembed" },
     { name = "httpx" },
     { name = "jieba" },
-    { name = "mlx-audio", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
-    { name = "mlx-whisper", marker = "sys_platform == 'darwin'" },
     { name = "numpy" },
     { name = "ocrmac", marker = "sys_platform == 'darwin'" },
     { name = "openpyxl" },
@@ -457,6 +455,12 @@ dependencies = [
     { name = "uvicorn", extra = ["standard"] },
 ]
 
+[package.optional-dependencies]
+voice = [
+    { name = "mlx-audio", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
+    { name = "mlx-whisper", marker = "sys_platform == 'darwin'" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
@@ -468,11 +472,11 @@ requires-dist = [
     { name = "charset-normalizer" },
     { name = "cryptography" },
     { name = "fastapi" },
-    { name = "fastembed" },
+    { name = "fastembed", specifier = ">=0.10" },
     { name = "httpx" },
     { name = "jieba" },
-    { name = "mlx-audio", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
-    { name = "mlx-whisper", marker = "sys_platform == 'darwin'" },
+    { name = "mlx-audio", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'voice'" },
+    { name = "mlx-whisper", marker = "sys_platform == 'darwin' and extra == 'voice'" },
     { name = "numpy" },
     { name = "ocrmac", marker = "sys_platform == 'darwin'" },
     { name = "openpyxl" },
@@ -485,6 +489,7 @@ requires-dist = [
     { name = "usearch" },
     { name = "uvicorn", extras = ["standard"] },
 ]
+provides-extras = ["voice"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest" }]

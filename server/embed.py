@@ -88,6 +88,11 @@ def _ranker(**kw):
     return TextCrossEncoder("BAAI/bge-reranker-base", cache_dir=str(config.MODELS / "embed"), **kw)
 
 
+def can_rank() -> bool:
+    """Whether the reranker is on this disk. Answering a question must never start a download of 1 GB."""
+    return _rank is not None or any((config.MODELS / "embed" / "models--BAAI--bge-reranker-base").glob("snapshots/*/onnx/*.onnx"))
+
+
 def rerank(q: str, texts: list[str]) -> list[float]:
     """Cross-encoder scores: slower than vectors, much better at 'which of these actually answers it'."""
     global _rank

@@ -238,7 +238,9 @@ class Vault:
         if after:
             both = self._find(f"{after} {text}", n, kind, start, end, person)
             out = list({h["id"]: h for h in [*out[:OWN], *both[:OWN], *out, *both]}.values())[:n]
-        if rerank and out:
+        if rerank and out and not embed.can_rank():
+            out = out[:k]
+        elif rerank and out:
             out = [h | {"rank": round(x, 3)} for h, x in zip(out, embed.rerank(text, [h["text"] for h in out]))]
             out = sorted(out, key=lambda h: -h["rank"])[:k]
         return out, info | {"ms": round((time.perf_counter() - t0) * 1000, 1)}

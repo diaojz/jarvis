@@ -1,15 +1,60 @@
 #!/bin/bash
-# ./jarvis setup | start | <命令>（./jarvis --help 查看）
+# ./jarvis setup | doctor | start | <命令>（./jarvis --help 查看）
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
 PORT="${JARVIS_PORT:-8787}"
 browse() { if command -v xdg-open >/dev/null; then xdg-open "$1" >/dev/null 2>&1 || true; elif command -v open >/dev/null; then open "$1"; fi; }
+need() { command -v "$1" >/dev/null || { echo "✗ 缺少 $1：$2"; exit 1; }; }
+usage() {
+  cat <<'TXT'
+./jarvis setup [voice] [rerank] [gesture] [all] [--official]
+  不带参数   基础版：导入、搜索、问答，约 700 MB
+  voice      本机语音识别和朗读（macOS），约 6 GB
+  rerank     重排模型，「只留本机」判断更准，约 1 GB
+  gesture    重新下载摄像头手势模型
+  --official 用官方源（PyPI、npm、Hugging Face），默认用国内镜像
+TXT
+}
 case "${1:-start}" in
   setup)
-    command -v uv >/dev/null || { echo "缺少 uv：brew install uv"; exit 1; }
-    command -v ffmpeg >/dev/null || { echo "缺少 ffmpeg：brew install ffmpeg"; exit 1; }
-    uv sync --python 3.12; (cd web && npm install); .venv/bin/python -m server.setup_models; (cd web && npm run build)
-    echo "完成，运行 ./jarvis start" ;;
+    shift
+    parts="base gesture"; voice=; official=
+    for a in "$@"; do case "$a" in
+      voice) parts="$parts voice"; voice=1 ;;
+      rerank) parts="$parts rerank" ;;
+      gesture) ;;
+      all) parts="$parts rerank"; [ "$(uname)" != Darwin ] || { parts="$parts voice"; voice=1; } ;;
+      --official) official=1 ;;
+      *) usage; exit 1 ;;
+    esac; done
+    need uv "$([ "$(uname)" = Darwin ] && echo 'brew install uv' || echo 'https://docs.astral.sh/uv/')"
+    need npm "安装 Node.js 22.12 以上，https://nodejs.org/ 或 brew install node"
+    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a==20&&b>=19||a==22&&b>=12||a>22?0:1)' || { echo "✗ Node.js $(node -v) 太旧，需要 20.19 以上或 22.12 以上"; exit 1; }
+    [ -z "$voice" ] || need ffmpeg "brew install ffmpeg"
+    # 以前装过语音的，重新 setup 时保留
+    if [ -z "$voice" ] && [ -x .venv/bin/python ] && .venv/bin/python -c 'import importlib.util as u,sys;sys.exit(not u.find_spec("mlx_whisper"))' 2>/dev/null; then voice=1; fi
+    if [ -n "$official" ]; then
+      export HF_ENDPOINT=https://huggingface.co JARVIS_OFFICIAL=1
+      # 版本和校验值仍以 uv.lock 为准，只换下载地址，不改任何入库文件
+      mkdir -p .build
+      uv export -q --frozen ${voice:+--extra voice} -o .build/requirements.txt
+      [ -x .venv/bin/python ] || uv venv -q --python 3.12
+      uv pip sync -q --require-hashes --default-index https://pypi.org/simple .build/requirements.txt
+      (cd web && npm ci --no-audit --no-fund --registry=https://registry.npmjs.org --replace-registry-host=always)
+    else
+      uv sync --frozen --python 3.12 ${voice:+--extra voice}
+      (cd web && npm ci --no-audit --no-fund)
+    fi
+    # shellcheck disable=SC2086
+    .venv/bin/python -m server.setup_models $parts
+    (cd web && npm run build)
+    echo "✓ 完成，运行 ./jarvis start" ;;
+  doctor)
+    shift
+    if [ -x .venv/bin/python ]; then exec .venv/bin/python server/doctor.py "$@"
+    elif python3 -c '' 2>/dev/null; then exec python3 server/doctor.py "$@"
+    elif command -v uv >/dev/null; then exec uv run -q --no-project --python 3.12 server/doctor.py "$@"
+    else echo "✗ 缺少 uv：$([ "$(uname)" = Darwin ] && echo 'brew install uv' || echo 'curl -LsSf https://astral.sh/uv/install.sh | sh')"; exit 1; fi ;;
   start)
     [ -d web/dist ] && [ -x .venv/bin/python ] || "$0" setup
     if curl -s --noproxy '*' -m 2 "http://127.0.0.1:$PORT/api/system" | grep -q '"personas"'; then
@@ -21,5 +66,7 @@ case "${1:-start}" in
     [ -n "$JARVIS_NO_OPEN" ] || (for _ in $(seq 60); do sleep 0.5; curl -s --noproxy '*' -m 1 "http://127.0.0.1:$PORT/api/system" >/dev/null && { browse "http://127.0.0.1:$PORT"; break; }; done) &
     echo "JARVIS → http://127.0.0.1:$PORT  （Ctrl+C 退出）"
     exec .venv/bin/python -m server.app ;;
-  *) exec .venv/bin/python -m server.cli "$@" ;;
+  *)
+    [ -x .venv/bin/python ] || { echo "还没安装，先运行 ./jarvis setup"; exit 1; }
+    exec .venv/bin/python -m server.cli "$@" ;;
 esac

@@ -115,8 +115,19 @@ def warm(person: str = "uncle_fu"):
         _pool.submit(_load, person).result()
 
 
+def _fetch(c, url, tmp, size):
+    have = tmp.stat().st_size if tmp.exists() else 0
+    if have >= size:
+        return
+    with c.stream("GET", url, headers={"Range": f"bytes={have}-"} if have else {}) as r:
+        r.raise_for_status()
+        with tmp.open("ab" if r.status_code == 206 else "wb") as out:
+            for b in r.iter_bytes():                         # as it comes: what is buffered when the line drops is lost
+                out.write(b)
+
+
 def download(to_dir=None):
-    """ModelScope first, which is fast in China; every file is checked against the hash that Hugging Face publishes."""
+    """ModelScope first, which is fast in China; every file is checked against the hash that Hugging Face publishes. What an interrupted download left is gone on with."""
     home = to_dir or DIR
     if home.exists():
         return
@@ -131,17 +142,18 @@ def download(to_dir=None):
             if to.exists() and to.stat().st_size == f["size"]:
                 continue
             to.parent.mkdir(parents=True, exist_ok=True)
-            for url in (f"https://modelscope.cn/models/{repo}/resolve/master/{f['path']}", f"{hub}/{repo}/resolve/main/{f['path']}"):
-                tmp, h = to.with_name(to.name + ".tmp"), hashlib.sha256()
+            urls = (f"https://modelscope.cn/models/{repo}/resolve/master/{f['path']}", f"{hub}/{repo}/resolve/main/{f['path']}")
+            for url in (urls[::-1] if os.environ.get("JARVIS_OFFICIAL") else urls):
+                tmp = to.with_name(to.name + ".tmp")
                 try:
-                    with c.stream("GET", url) as r, tmp.open("wb") as out:
-                        r.raise_for_status()
-                        for b in r.iter_bytes(1 << 20):
-                            out.write(b); h.update(b)
+                    _fetch(c, url, tmp, f["size"])
                 except httpx.HTTPError:
                     continue
-                if tmp.stat().st_size == f["size"] and want in (None, h.hexdigest()):
+                with tmp.open("rb") as done:
+                    good = tmp.stat().st_size == f["size"] and want in (None, hashlib.file_digest(done, "sha256").hexdigest())
+                if good:
                     tmp.replace(to); break
+                tmp.unlink()                           # complete but wrong: nothing to go on with
             else:
-                raise RuntimeError(f"语音模型下载失败：{f['path']}，请重新运行 ./jarvis setup")
+                raise RuntimeError(f"语音模型下载失败：{f['path']}，网络恢复后重新运行 ./jarvis setup voice，会接着下")
     shutil.move(part, home)
