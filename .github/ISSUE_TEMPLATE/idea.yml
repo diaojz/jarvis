@@ -1,0 +1,11 @@
+name: 想法 / Idea
+description: 希望它能做到什么
+labels: [enhancement]
+body:
+  - type: textarea
+    id: who
+    attributes: {label: 谁在什么情况下需要, description: 说你遇到的事，比说想要的按钮更有用}
+    validations: {required: true}
+  - type: textarea
+    id: now
+    attributes: {label: 现在怎么解决的}

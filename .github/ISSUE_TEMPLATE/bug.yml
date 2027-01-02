@@ -1,0 +1,21 @@
+name: 出错了 / Bug
+description: 装不上、导入失败、答错、搜不到
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**请不要粘贴真实聊天记录、API Key 或 `data/` 里的文件。** 能用内置演示人物「城北」复现最好。安全问题请走 Security → Report a vulnerability。"
+  - type: textarea
+    id: what
+    attributes: {label: 做了什么，结果怎样，本来应该怎样}
+    validations: {required: true}
+  - type: textarea
+    id: doctor
+    attributes: {label: "`./jarvis doctor` 的输出", render: text}
+    validations: {required: true}
+  - type: input
+    id: model
+    attributes: {label: 用的模型, placeholder: "例如 Ollama qwen3:8b；没接模型就写「没有」"}
+  - type: textarea
+    id: log
+    attributes: {label: 终端里的报错, render: text}
